@@ -550,13 +550,10 @@ const collectors = {
     }
     return records;
   },
-  borm_sumario: async () => {
-    const source = "https://transparencia.carm.es/rest-services/services/restFile/BORMIndice.json";
+  borm_sumario: async feed => {
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const response = await fetchOfficialResponse(source);
-    const bytes = await response.arrayBuffer();
-    if (bytes.byteLength > 15_000_000) throw new Error("El índice oficial del BORM supera el tamaño previsto");
-    return readMurciaOpenData(JSON.parse(new TextDecoder().decode(bytes)), today);
+    if (!Array.isArray(feed) || feed.length > 1000) throw new Error("Falta el índice oficial del BORM");
+    return readMurciaOpenData(feed, today);
   },
   boa_sumario: async () => {
     const origin = "https://www.boa.aragon.es";
