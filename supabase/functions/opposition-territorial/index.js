@@ -448,7 +448,20 @@ const collectors = {
     const editions = cadizEditions(await fetchOfficial("https://bopcadiz.es/boletin"), origin);
     return (await Promise.all(editions.map(async url => readCadiz(await fetchOfficial(url + (url.endsWith("/") ? "" : "/")), origin)))).flat();
   },
-  bop_sevilla_sumario: openCmsCollector("https://bopsevilla.dipusevilla.es", "BOP Sevilla"),
+  bop_sevilla_sumario: async feed => {
+    const origin = "https://bopsevilla.dipusevilla.es";
+    if (!Array.isArray(feed) || !feed.length || feed.length > 5) throw new Error("Faltan ediciones del BOP de Sevilla");
+    return feed.flatMap(({ date, html }) => {
+      if (typeof html !== "string" || html.length > 1_500_000 || !/^20\d{2}-\d{2}-\d{2}$/.test(date)) {
+        throw new Error("El BOP de Sevilla no devolvió una edición válida");
+      }
+      const expected = date.split("-").reverse().join("/");
+      if (!html.match(new RegExp(`<h[12]><strong>BOP núm\\.\\s*\\d+</strong> del ${expected}</h[12]>`, "i"))) {
+        throw new Error("El BOP de Sevilla devolvió una fecha distinta a la solicitada");
+      }
+      return readOpenCmsIssue(html, origin, "BOP Sevilla");
+    });
+  },
   bop_granada_sumario: openCmsCollector("https://bop.dipgra.es", "BOP Granada"),
   bop_huesca_sumario: openCmsCollector("https://bop.dphuesca.es", "BOP Huesca"),
   bop_barcelona_sumario: catalanCollector("https://bop.diba.cat/butlleti-del-dia", "BOPB"),
