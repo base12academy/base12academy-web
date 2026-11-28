@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -52,6 +52,32 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bop_alicante_sumario: async () => {
+    const api = "https://sede.diputacionalicante.es/wp-content/themes/Desarrollo-Diputacion/webservices/wseConsultaAjax.php";
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const dates = Array.from({ length: 5 }, (_, offset) => madrid.format(new Date(Date.now() - offset * 86_400_000)));
+    const editions = await Promise.all(dates.map(async date => {
+      const day = date.split("-").reverse().join("/");
+      const param = `<raiz><entrada><registro><fechaPub>${day}</fechaPub><tipoorganismo></tipoorganismo></registro></entrada></raiz>`;
+      const url = api + "?" + new URLSearchParams({ nemo: "BOP_CON", param, usuario: "-" });
+      return readAlicante(JSON.parse(await fetchOfficial(url)), date);
+    }));
+    if (editions.every(edition => edition === null)) throw new Error("El BOP de Alicante no devolvió ediciones");
+    return editions.flatMap(edition => edition ?? []);
+  },
+  bog_sumario: async () => {
+    const origin = "https://egoitza.gipuzkoa.eus/gao-bog/castell/bog/";
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const dates = Array.from({ length: 5 }, (_, offset) => madrid.format(new Date(Date.now() - offset * 86_400_000)));
+    const editions = await Promise.all(dates.map(async date => {
+      const url = origin + date.replaceAll("-", "/") + "/bc" + date.slice(2).replaceAll("-", "") + ".htm";
+      const response = await fetchOfficialResponse(url);
+      const html = new TextDecoder("iso-8859-15").decode(await response.arrayBuffer());
+      return readGipuzkoa(html, url, date);
+    }));
+    if (editions.every(edition => edition === null)) throw new Error("El calendario del BOG no devolvió ediciones disponibles");
+    return editions.flatMap(edition => edition ?? []);
+  },
   bop_caceres_sumario: async () => {
     const base = "https://bop.dip-caceres.es/bop/";
     const query = async path => JSON.parse(await fetchOfficial(base + "services/" + path)).data;

@@ -662,3 +662,57 @@ export function ourenseArticles(editions: OurenseEdition[], base: string, reques
     });
   });
 }
+
+interface AlicanteRow {
+  fechaPublica: string[];
+  nBop: string[];
+  edicto: string[];
+  extracto: string[];
+  ampliacion: string[];
+  ubicacion: string[];
+}
+
+export function readAlicante(data: { error?: string; boletin?: { bop?: { registro: AlicanteRow[] }[] } }, date: string) {
+  const rows = data.boletin?.bop?.[0]?.registro;
+  if (!rows && data.error === "No existen datos en la consulta realizada o se ha producido un error") return null;
+  if (!Array.isArray(rows)) throw new Error("El BOP de Alicante no devolvió una edición válida");
+  const year = date.slice(0, 4);
+  return selected(rows, row => {
+    const title = plain(row.extracto[0]);
+    if (!isSelection(title) && !/(?:lista|listado)[^.]{0,100}admitid/i.test(title)) return;
+    const number = row.nBop[0];
+    const reference = row.edicto[0];
+    if (convert(row.fechaPublica[0]) !== date || !/^\d+$/.test(reference) || !/^\d+$/.test(number)) {
+      throw new Error("La referencia o la fecha del BOP de Alicante no coincide");
+    }
+    const pdf = official(row.ubicacion[0], "https://www.dip-alicante.es");
+    const filename = new URL(pdf).pathname.match(/\/(20\d{2})_0*(\d+)\.pdf$/);
+    if (filename?.[1] !== year || filename?.[2] !== reference) throw new Error("El PDF del BOP de Alicante no coincide con el edicto");
+    return { reference: `${year}/${reference}`, date, bulletin: `BOP Alicante ${year}/${number}`, title,
+      organisation: row.ampliacion[0] || null, url: pdf, pdf };
+  });
+}
+
+export function readGipuzkoa(html: string, issue: string, date: string) {
+  const header = plain(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+  const number = header.match(/N[úu]mero\s+(\d+)/i)?.[1];
+  if (!number || convert(header) !== date) throw new Error("La fecha del BOG no coincide con la edición");
+  if (/Por motivos t[eé]cnicos el Bolet[ií]n n[úu]mero[^.]+ no est[aá] disponible en este momento/i.test(plain(html))) return null;
+  const rows = [...html.matchAll(/<li>\s*<div class="titulo_anuncio">([^<]+)<\/div>([\s\S]*?)<\/li>/gi)];
+  return selected(rows, ([, body, detail]) => {
+    const title = plain(body);
+    if (!isSelection(title)) return;
+    const base = new URL(issue);
+    const path = new URL("./", issue).pathname;
+    const article = links(detail).find(a => /\/c\d{7}\.htm$/i.test(a.href));
+    const url = official(required(article?.href, "el enlace del BOG"), issue);
+    const target = new URL(url);
+    const reference = required(target.pathname.match(/\/(c\d{7})\.htm$/i)?.[1], "la referencia del BOG");
+    if (target.origin !== base.origin || !target.pathname.startsWith(path) || reference.slice(1, 3) !== date.slice(2, 4)) {
+      throw new Error("La referencia del BOG no corresponde a la edición");
+    }
+    const document = links(detail).find(a => a.href.endsWith(`/${reference}.pdf`));
+    const pdf = document ? official(document.href, issue) : null;
+    return { reference, date, bulletin: `BOG ${date.slice(0, 4)}/${number}`, title, organisation: null, url, pdf };
+  });
+}
