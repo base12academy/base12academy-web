@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { getSupabase } from "@/lib/supabase/server";
 import { getBoeOfficialDetails } from "@/lib/boe-official";
-import { boeOrganisation, detailsFromParagraphs, isBoeCall } from "@/lib/boe-details";
+import { boeOrganisation, boePredecessors, detailsFromParagraphs, isBoeCall } from "@/lib/boe-details";
 
 import { boeGeography, madridDate } from "@/lib/opposition-geography";
 
@@ -14,7 +14,6 @@ type BoeItem = {
   control?: string;
   titulo: string;
   url_html: string;
-  url_xml?: string;
   url_pdf?: { texto?: string } | string;
 };
 
@@ -25,7 +24,6 @@ type NormalizedPublication = {
   epigraph: string;
   publicationDate: string;
   officialUrl: string;
-  xmlUrl: string | null;
   pdfUrl: string | null;
   bulletinIdentifier: string;
 };
@@ -130,7 +128,9 @@ function publicationKind(title: string) {
   if (/corrige|correccion|modifica|rectifica/.test(text)) {
     return { type: "modificacion", relevance: "relevante" as const, status: "actualizada" };
   }
-  return { type: "convocatoria", relevance: "informativa" as const, status: "publicada" };
+  return isBoeCall(title)
+    ? { type: "convocatoria", relevance: "informativa" as const, status: "publicada" }
+    : { type: "publicacion", relevance: "informativa" as const, status: "actualizada" };
 }
 
 function getPdfUrl(item: BoeItem) {
@@ -158,7 +158,6 @@ function flattenBoe(payload: BoePayload): NormalizedPublication[] {
               epigraph: String(epigraph?.nombre ?? "Oposiciones y concursos"),
               publicationDate: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`,
               officialUrl: item.url_html,
-              xmlUrl: item.url_xml ?? null,
               pdfUrl: getPdfUrl(item),
               bulletinIdentifier,
             });
@@ -172,20 +171,16 @@ function flattenBoe(payload: BoePayload): NormalizedPublication[] {
 }
 
 async function relatedBoeIds(publication: NormalizedPublication) {
-  if (!publication.xmlUrl || publicationKind(publication.title).type === "convocatoria") return [];
+  if (!/^BOE-A-\d{4}-\d+$/.test(publication.externalId) || isBoeCall(publication.title)) return [];
   try {
-    const response = await fetch(publication.xmlUrl, {
+    const response = await fetch(`https://www.boe.es/diario_boe/xml.php?id=${publication.externalId}`, {
       headers: { Accept: "application/xml" },
       cache: "no-store",
+      redirect: "error",
       signal: AbortSignal.timeout(8_000),
     });
     if (!response.ok) return [];
-    const xml = await response.text();
-    const text = [...xml.matchAll(/<texto(?:\s[^>]*)?>([\s\S]*?)<\/texto>/g)]
-      .find(match => /<p\b/i.test(match[1]))?.[1] ?? "";
-    return [...new Set(text.match(/BOE-A-\d{4}-\d+/g) ?? [])].filter(
-      (id) => id !== publication.externalId
-    );
+    return boePredecessors(await response.text(), publication.externalId);
   } catch {
     return [];
   }
@@ -407,17 +402,25 @@ async function ingestBoe(request: NextRequest) {
           ? { type: "fecha_examen", relevance: "critica" as const, status: "examen convocado" }
           : publicationKind(publication.title);
         let call: StoredCall | null = null;
-        if (relatedIds.length) {
-          const { data, error } = await supabase
-            .from("opposition_calls")
-            .select("*")
+        if (relatedIds.length === 1) {
+          const { data: previous, error: previousError } = await supabase
+            .from("opposition_publications")
+            .select("call_id")
             .eq("source_id", source.id)
-            .in("source_external_id", relatedIds)
-            .not("official_call_identifier", "is", null)
+            .eq("external_id", relatedIds[0])
             .lte("publication_date", publication.publicationDate)
-            .limit(2);
-          if (error) throw error;
-          if (data?.length === 1) call = data[0] as unknown as StoredCall;
+            .maybeSingle();
+          if (previousError) throw previousError;
+          const candidate = supabase.from("opposition_calls").select("*")
+            .eq("source_id", source.id)
+            .eq("active", true)
+            .not("official_call_identifier", "is", null)
+            .lte("publication_date", publication.publicationDate);
+          const { data: resolved, error: resolutionError } = await (previous?.call_id
+            ? candidate.eq("id", previous.call_id)
+            : candidate.eq("source_external_id", relatedIds[0])).maybeSingle();
+          if (resolutionError) throw resolutionError;
+          if (resolved) call = resolved as unknown as StoredCall;
         }
 
         const isNewCall = !call;
@@ -500,7 +503,7 @@ async function ingestBoe(request: NextRequest) {
           publicationId: history.id,
           publicationUrl: publication.officialUrl,
           change: changeSummary,
-          isNewCall,
+          isNewCall: isNewCall && kind.type === "convocatoria",
           relevance: kind.relevance,
         });
       }

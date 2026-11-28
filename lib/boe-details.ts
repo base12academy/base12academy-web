@@ -37,8 +37,19 @@ function plainText(value: string) {
 
 export function isBoeCall(title: string) {
   const text = title.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
-  return /referente a la convocatoria para proveer|se publica la convocatoria del procedimiento selectivo|se convocan? (?:un |una |el |los |las )?(?:proceso|pruebas|concurso)|se convocan? (?:para proveer|la provision)/.test(text)
-    && !/correccion|modifica|anula|deja sin efecto|recursos?/.test(text);
+  return /referente a la convocatoria para proveer|\bse publica la convocatoria\b|\bse convocan?\b(?: (?:un|una|el|los|las|la))? (?:procesos?|procedimiento|pruebas|concurso|oposicion|provision|para (?:proveer|su provision))\b/.test(text)
+    && !/\b(?:correccion|modifica|rectifica|anula|deja sin efecto|declara desiert[oa]|se resuelve)\b/.test(text);
+}
+
+export function boePredecessors(xml: string, externalId: string) {
+  if (!/^BOE-A-\d{4}-\d+$/.test(externalId) || xml.match(/<identificador>\s*([^<]+)\s*<\/identificador>/)?.[1].trim() !== externalId) return [];
+  const prior = xml.match(/<anteriores>([\s\S]*?)<\/anteriores>/)?.[1] ?? "";
+  const official = [...new Set([...prior.matchAll(/<anterior\s+referencia="(BOE-A-\d{4}-\d+)"\s+orden="(?:1090|2015|2070|2120|2130|2140|4100|4110)"\s*\/?\s*>/g)].map(match => match[1]))]
+    .filter(id => id !== externalId);
+  if (official.length) return official;
+  const text = [...xml.matchAll(/<texto(?:\s[^>]*)?>([\s\S]*?)<\/texto>/g)]
+    .find(match => /<p\b/i.test(match[1]))?.[1] ?? "";
+  return [...new Set(text.match(/BOE-A-\d{4}-\d+/g) ?? [])].filter(id => id !== externalId);
 }
 
 function explicitVacancies(paragraphs: string[]) {

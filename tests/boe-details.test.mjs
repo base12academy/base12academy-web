@@ -1,7 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { parseBoeDetails, detailsFromParagraphs, boeOrganisation } from "../lib/boe-details.ts";
+import { parseBoeDetails, detailsFromParagraphs, boeOrganisation, boePredecessors, isBoeCall } from "../lib/boe-details.ts";
+
+test("recognizes published openings and keeps results and corrections separate", () => {
+  assert.equal(isBoeCall("Resolución por la que se publica la convocatoria de pruebas selectivas para ingreso en la Escala de Gestión."), true);
+  assert.equal(isBoeCall("Orden por la que se convocan para su provisión destinos vacantes en la Carrera Fiscal."), true);
+  assert.equal(isBoeCall("Resolución por la que se publica la resolución que declara desierta la convocatoria para proveer una plaza."), false);
+  assert.equal(isBoeCall("Corrección de errores de la resolución por la que se publica la convocatoria para proveer una plaza."), false);
+});
+
+test("uses official predecessors before references found elsewhere in the notice", () => {
+  const xml = `<documento><metadatos><identificador>BOE-A-2026-42</identificador></metadatos>
+  <analisis><referencias><anteriores><anterior referencia="BOE-A-2025-20" orden="4100"/></anteriores></referencias></analisis>
+  <texto><p>Se remite también al documento BOE-A-2026-5.</p></texto></documento>`;
+  assert.deepEqual(boePredecessors(xml, "BOE-A-2026-42"), ["BOE-A-2025-20"]);
+  assert.deepEqual(boePredecessors(xml, "BOE-A-2026-43"), []);
+});
 
 const load = id => readFileSync(new URL(`./fixtures/boe/${id}.xml`, import.meta.url), "utf8");
 const parse = id => parseBoeDetails(load(id), `BOE-A-2026-${id}`);
