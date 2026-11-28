@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  readProvincialEdicts, valenciaProvincialEdition, valenciaProvincialNotices,
+  castellonNotices, castellonReference, readProvincialEdicts, valenciaProvincialEdition, valenciaProvincialNotices,
   readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
@@ -82,6 +82,30 @@ function canaryProvincialPdfCollector(base, label, read) {
 }
 
 const collectors = {
+  bop_castellon_sumario: async () => {
+    const origin = "https://bop.dipcas.es";
+    const rows = castellonNotices(await fetchOfficial(origin + "/PortalBOP/"), origin);
+    const records = [];
+    for (let start = 0; start < rows.length; start += 5) {
+      const batch = await Promise.all(rows.slice(start, start + 5).map(async row => {
+        const response = await fetchOfficialResponse(row.url, { redirect: "error" });
+        const body = response.body?.getReader();
+        if (!body) throw new Error("El BOP de Castellón no devolvió un documento");
+        try {
+          const { value } = await body.read();
+          if (!value || new TextDecoder().decode(value.subarray(0, 5)) !== "%PDF-") {
+            throw new Error("El BOP de Castellón no devolvió un PDF válido");
+          }
+          const reference = castellonReference(response.headers.get("Content-Disposition"));
+          return { ...row, reference, pdf: row.url };
+        } finally {
+          await body.cancel().catch(() => undefined);
+        }
+      }));
+      records.push(...batch);
+    }
+    return records;
+  },
   bop_girona_sumario: async () => readProvincialEdicts(await fetchOfficial("https://www.ddgi.cat/bop/"), "Girona"),
   bop_lleida_sumario: async () => readProvincialEdicts(await fetchOfficial("https://ebop.diputaciolleida.cat/bop/"), "Lleida"),
   bop_valencia_sumario: async () => {

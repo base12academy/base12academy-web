@@ -535,6 +535,37 @@ export function readProvincialEdicts(html: string, territory: "Girona" | "Lleida
   });
 }
 
+export function castellonNotices(html: string, base: string) {
+  const scope = required(html.split(/id="busquedaBoletinesForm:resultadoBusquedaBoletines"/i)[1], "el sumario del BOP de Castellón");
+  const number = required(scope.match(/Sumario BOP\s+N[º°]\s*(\d+)\s*<\/label>/i)?.[1], "el número del BOP de Castellón");
+  const date = convert(plain(scope.slice(0, 2500)));
+  const rows = [];
+  let organisation: string | null = null;
+  let href: string | undefined;
+  const elements = /<span class="titulo(2|4)">([\s\S]*?)<\/span>|href="(https:\/\/[^"<>]+\/PortalBOP\/api\/descargarAnuncio\/es\/[A-Za-z\d_-]+)"/gi;
+  for (const [, kind, value, link] of scope.matchAll(elements)) {
+    if (link) {
+      href = link;
+    } else if (kind === "2") {
+      organisation = plain(value) || null;
+      href = undefined;
+    } else {
+      const title = plain(value);
+      if (href) rows.push({ title, organisation, url: official(href, base) });
+      href = undefined;
+    }
+  }
+  if (!rows.length) throw new Error("El sumario del BOP de Castellón no contiene anuncios reconocibles");
+  return rows
+    .filter(row => isSelection(row.title) || /\bpruebas selectivas\b|\bbolsa (?:de )?trabajo\b|\btribunal\b.{0,70}\bexamen\b|\bconvocatoria\b.{0,55}\bplazas?\b/i.test(row.title))
+    .map(row => ({ ...row, date, bulletin: `BOP Castellón ${date.slice(0, 4)}/${number}` }));
+}
+
+export function castellonReference(contentDisposition: string | null) {
+  return required(contentDisposition?.match(/\bfilename\s*=\s*"?(\d+-20\d{2})-es\.pdf(?:"|;|$)/i)?.[1],
+    "el número de anuncio en el PDF del BOP de Castellón");
+}
+
 export function valenciaProvincialNotices(
   items: { str: string; transform: number[] }[],
   annotations: { url?: string; rect?: number[] }[],
