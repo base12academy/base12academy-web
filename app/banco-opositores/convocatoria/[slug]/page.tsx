@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import OppositionDetailActions from "@/components/banco-opositores/OppositionDetailActions";
 import { boeOrganisation } from "@/lib/boe-details";
 import {
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${title} | Banco de Opositores`,
     description: description.slice(0, 158),
-    alternates: { canonical: `/banco-opositores/convocatoria/${slug}` },
+    alternates: { canonical: `/banco-opositores/convocatoria/${result.call.slug}` },
     openGraph: { title, description: description.slice(0, 158), type: "article" },
   };
 }
@@ -36,6 +36,7 @@ export default async function OppositionDetailPage({ params }: Props) {
   const result = await getOppositionCall(slug);
   if (!result) notFound();
   const { call, publications, officialDetails } = result;
+  if (call.slug !== slug) permanentRedirect(`/banco-opositores/convocatoria/${call.slug}`);
   const organisation = boeOrganisation(call.title, call.organisation);
   const registration = applicationStatus(call);
   const courseHref = call.base12_course_slug === "tropa-y-marineria" ? "/tropa-y-marineria" : "/cursos";

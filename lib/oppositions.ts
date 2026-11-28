@@ -165,9 +165,27 @@ export const getOppositionCall = cache(async (slug: string) => {
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) return null;
-
-    const call = data as unknown as OppositionCall;
+    let call = data as unknown as OppositionCall | null;
+    if (!call) {
+      const reference = slug.match(/\b(boe-a-20\d{2}-\d+)$/i)?.[1]?.toUpperCase();
+      if (!reference) return null;
+      const { data: publication, error: publicationError } = await supabase
+        .from("opposition_publications")
+        .select("call_id")
+        .eq("external_id", reference)
+        .maybeSingle();
+      if (publicationError) throw publicationError;
+      if (!publication?.call_id) return null;
+      const { data: canonical, error: canonicalError } = await supabase
+        .from("opposition_calls")
+        .select(publicCallFields)
+        .eq("id", publication.call_id)
+        .eq("active", true)
+        .maybeSingle();
+      if (canonicalError) throw canonicalError;
+      if (!canonical) return null;
+      call = canonical as unknown as OppositionCall;
+    }
     const officialDetails = call.summary
       ? detailsFromParagraphs(call.summary.split(/\n\s*\n/))
       : await getBoeOfficialDetails(call.source_external_id).catch(() => null);
@@ -177,7 +195,7 @@ export const getOppositionCall = cache(async (slug: string) => {
       .select(
         "id,external_id,publication_type,publication_date,bulletin_name,bulletin_identifier,official_url,official_pdf_url,change_summary,relevance,detected_at"
       )
-      .eq("call_id", (data as unknown as { id: string }).id)
+      .eq("call_id", call.id)
       .order("publication_date", { ascending: true })
       .order("detected_at", { ascending: true });
 
