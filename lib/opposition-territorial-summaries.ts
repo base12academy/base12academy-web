@@ -1,3 +1,4 @@
+// @ts-expect-error Supabase Edge resolves local TypeScript imports with their file extensions.
 import { isSelectionNotice, type BulletinPublication } from "./opposition-bulletins.ts";
 
 const months = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
@@ -229,4 +230,75 @@ export function catalanPages(html: string, base: string) {
   const last = Math.max(1,...pages);
   if (last > 30) throw new Error("Demasiadas páginas en el sumario del BOP");
   return Array.from({length:last-1}, (_, i) => official(path+"/"+(i+2),base));
+}
+
+function writtenDate(value: string) {
+  const [, day, month, year] = value.match(/\b(\d{1,2})\s+(?:de\s+|\/\s*)([a-z]+)\s+(?:de\s+|\/\s*)(20\d{2})\b/i) ?? [];
+  const monthNumber = months.indexOf(month?.toLowerCase()) + 1;
+  if (!year || !monthNumber) throw new Error("La fecha de la edición no se reconoció");
+  return `${year}-${String(monthNumber).padStart(2,"0")}-${day.padStart(2,"0")}`;
+}
+
+export function navarraEditions(html: string, base: string) {
+  const matches = links(html).map(x => x.href).filter(url => /\/boletin\/-\/sumario\/20\d{2}\/\d+$/.test(url));
+  const entries = [...new Set(matches)].slice(0, 4);
+  if (!entries.length) throw new Error("Falta el índice de ediciones del BON");
+  return entries.map(path => official(path,base));
+}
+
+export function readNavarra(html: string, base: string) {
+  const heading = required(plain(html).match(/BOLETÍN Nº\s*\d+\s*-\s*\d{1,2} de \w+ de 20\d{2}/i)?.[0],"la edición de Navarra");
+  const edition = required(heading.match(/Nº\s*(\d+)/i)?.[1],"el número del BON");
+  const date = writtenDate(heading);
+  const prefix = `/es/anuncio/-/texto/${date.slice(0,4)}/${edition}/`;
+  return selected(links(html).filter(x => x.href.includes(prefix)), entry => {
+    if (!isSelection(entry.title)) return;
+    const url = official(entry.href,base);
+    const reference = required(new URL(url).pathname.match(/\/texto\/(20\d{2}\/\d+\/\d+)$/)?.[1],"el código del BON");
+    return { reference,date,bulletin:`BON ${date.slice(0,4)}/${edition}`,title:entry.title,organisation:null,url,pdf:null };
+  });
+}
+
+export function latestBoib(html: string, base: string) {
+  const issue = links(html).find(x => /^\/eboibfront\/es\/20\d{2}\/\d+\/\?lang=es$/.test(x.href));
+  return official(required(issue?.href,"el último BOIB"),base);
+}
+
+export function boibSection(html: string, base: string) {
+  const section = links(html).find(x => /^\/eboibfront\/es\/20\d{2}\/\d+\/seccion-ii-autoridades-y-personal\/\d+$/.test(x.href));
+  return official(required(section?.href,"la sección de personal del BOIB"),base);
+}
+
+export function readBoib(html: string, base: string) {
+  const header = required(plain(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "").match(/BOIB Núm\.\s*\d+ - \d{1,2} \/ \w+ \/ 20\d{2}/i)?.[0],"la edición del BOIB");
+  const number = required(header.match(/Núm\.\s*(\d+)/i)?.[1],"el número del BOIB");
+  const date = writtenDate(header);
+  return selected([...html.matchAll(/<p>([^<]+)<\/p>\s*<p class="registre">([\s\S]*?)<\/p>\s*<ul class="documents">([\s\S]*?)<\/ul>/gi)], ([, headline,register,row]) => {
+    const title = plain(headline);
+    if (!isSelection(title)) return;
+    const reference = `${date.slice(0,4)}/${required(plain(register).match(/N[úu]mero de registro\s*(\d+)/i)?.[1],"el número de registro")}`;
+    const pdfLink = links(row).find(x => /^\/eboibfront\/pdf\/es\/20\d{2}\/\d+\/\d+$/.test(x.href));
+    const pdf = official(required(pdfLink?.href,"el PDF del BOIB"),base);
+    return {reference,date,bulletin:`BOIB ${date.slice(0,4)}/${number}`,title,organisation:null,url:pdf,pdf};
+  });
+}
+
+export function cadizEditions(html: string, origin: string) {
+  const editions = [...new Set(links(html).map(x => x.href).filter(href => /^\/boletin\/Boletin-numero-\d+-del-ano-20\d{2}\/?$/.test(href)))].slice(0,3);
+  if (!editions.length) throw new Error("Falta el índice de ediciones del BOP Cádiz");
+  return editions.map(path => official(path,origin));
+}
+
+export function readCadiz(html: string, base: string) {
+  const [, edition, year] = plain(html.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "").match(/Boletín número (\d+) del año (20\d{2})/) ?? [];
+  if (!edition || !year) throw new Error("No se reconoció la edición del BOP de Cádiz");
+  return selected(links(html).filter(link => /\/BOP\d+_\d{2}-\d{2}-\d{2}\.pdf#page=\d+$/.test(link.href)), row => {
+    if (!isSelection(row.title)) return;
+    const [, fileEdition, day, month, suffix] = row.href.match(/\/BOP(\d+)_(\d{2})-(\d{2})-(\d{2})\.pdf/) ?? [];
+    if (fileEdition !== edition || suffix !== year.slice(-2)) throw new Error("Anuncio de otra edición de Cádiz");
+    const code = required(row.title.match(/^(\d[\d.]+)\s*\.-/)?.[1],"el número de anuncio de Cádiz");
+    const reference = `${year}/${code.replaceAll(".","")}`;
+    const url = official(row.href,base);
+    return {reference,date:`${year}-${month}-${day}`,bulletin:`BOP Cádiz ${year}/${edition}`,title:row.title.replace(/^\d[\d.]+\s*\.-\s*/,""),organisation:null,url,pdf:url};
+  });
 }

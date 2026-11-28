@@ -3,6 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
+  boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
 } from "../../../lib/opposition-territorial-summaries.ts";
@@ -50,6 +51,22 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bon_sumario: async () => {
+    const origin = "https://bon.navarra.es";
+    const editions = navarraEditions(await fetchOfficial(origin + "/es/indice-boletines"), origin);
+    return (await Promise.all(editions.map(async url => readNavarra(await fetchOfficial(url), origin)))).flat();
+  },
+  boib_sumario: async () => {
+    const origin = "https://www.caib.es";
+    const edition = latestBoib(await fetchOfficial(origin + "/eboibfront/?lang=es"), origin);
+    const section = boibSection(await fetchOfficial(edition), origin);
+    return readBoib(await fetchOfficial(section), origin);
+  },
+  bop_cadiz_sumario: async () => {
+    const origin = "https://www.bopcadiz.es";
+    const editions = cadizEditions(await fetchOfficial("https://bopcadiz.es/boletin"), origin);
+    return (await Promise.all(editions.map(async url => readCadiz(await fetchOfficial(url + (url.endsWith("/") ? "" : "/")), origin)))).flat();
+  },
   bop_granada_sumario: openCmsCollector("https://bop.dipgra.es", "BOP Granada"),
   bop_huesca_sumario: openCmsCollector("https://bop.dphuesca.es", "BOP Huesca"),
   bop_barcelona_sumario: catalanCollector("https://bop.diba.cat/butlleti-del-dia", "BOPB"),
