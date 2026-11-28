@@ -363,3 +363,53 @@ export function readRioja(html: string, base: string, requestedDate: string) {
     return {reference,date,bulletin:`BOR ${date.slice(0,4)}/${edition}`,title:document.title,organisation:null,url:relative,pdf:null};
   });
 }
+
+interface AragonEntry {
+  DOCN: string;
+  FechaPublicacion: string;
+  Numeroboletin: string;
+  Titulo: string;
+  Emisor: string;
+}
+
+export function readAragon(entries: AragonEntry[], base: string, edition: string) {
+  if (!Array.isArray(entries) || !entries.length) throw new Error("El BOA no devolvió la edición");
+  return selected(entries, row => {
+    const title = plain(row.Titulo);
+    if (!isSelection(title)) return;
+    const date = row.FechaPublicacion.match(/^(20\d{2})(\d{2})(\d{2})$/)?.slice(1).join("-");
+    if (!date || row.FechaPublicacion !== edition || !/^\d+$/.test(row.DOCN) || !/^\d+$/.test(row.Numeroboletin)) {
+      throw new Error("La referencia o la edición del BOA no es reconocible");
+    }
+    const path = "/cgi-bin/EBOA/BRSCGI?CMD=VERDOC&BASE=BOLE&SEC=BUSQUEDA_AVANZADA&DOCN=" + row.DOCN;
+    return { reference: row.DOCN, date, bulletin: `BOA ${date.slice(0, 4)}/${row.Numeroboletin}`, title,
+      organisation: plain(row.Emisor) || null, url: official(path, base), pdf: null };
+  });
+}
+
+interface DogcDocument { title: string; linkDownloadDocumentPDF: string }
+interface DogcGroup { title: string; document?: DogcDocument[] }
+interface DogcEdition {
+  numDOGC: string;
+  dateDOGC: string;
+  section: { header: (DogcGroup & { subheader?: DogcGroup[] })[] }[];
+}
+
+export function readDogc(edition: DogcEdition, apiOrigin: string, number: string) {
+  if (edition?.numDOGC !== number || !/^\d+$/.test(number) || !Array.isArray(edition.section) || !edition.section.length) {
+    throw new Error("El DOGC no devolvió la edición solicitada");
+  }
+  const date = convert(edition.dateDOGC);
+  const entries = edition.section.flatMap(section => section.header.flatMap(header =>
+    [header, ...(header.subheader ?? [])].flatMap(group =>
+      (group.document ?? []).map(document => ({ document, organisation: header.title })))));
+  return selected(entries, ({ document, organisation }) => {
+    const title = plain(document.title);
+    if (!isSelection(title)) return;
+    const pdf = official(document.linkDownloadDocumentPDF, apiOrigin);
+    const reference = new URL(pdf).searchParams.get("documentId");
+    if (!reference || !/^\d+$/.test(reference)) throw new Error("Falta la referencia del DOGC");
+    const url = `https://dogc.gencat.cat/es/document-del-dogc/?documentId=${reference}`;
+    return { reference, date, bulletin: `DOGC ${number}`, title, organisation, url, pdf };
+  });
+}

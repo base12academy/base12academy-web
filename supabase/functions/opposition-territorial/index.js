@@ -6,7 +6,7 @@ import {
   boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
-  readRioja, readSoria, readZamora, soriaEditions, zamoraEditions,
+  readAragon, readDogc, readRioja, readSoria, readZamora, soriaEditions, zamoraEditions,
 } from "../../../lib/opposition-territorial-summaries.ts";
 
 async function fetchOfficialResponse(url, options) {
@@ -52,6 +52,43 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  boa_sumario: async () => {
+    const origin = "https://www.boa.aragon.es";
+    const path = origin + "/cgi-bin/EBOA/BRSCGI?CMD=VERLST&BASE=BOLE&DOCS=1-250&SEC=OPENDATABOAJSONELI&OUTPUTMODE=JSON&SORT=-PUBL&SEPARADOR=&PUBL-C=";
+    const formatter = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const dates = Array.from({ length: 5 }, (_, offset) =>
+      formatter.format(new Date(Date.now() - offset * 86_400_000)).replaceAll("-", ""));
+    const editions = await Promise.all(dates.map(async date => {
+      const response = await fetchOfficialResponse(path + date);
+      const raw = new TextDecoder("windows-1252").decode(await response.arrayBuffer());
+      if (/<span class="titulo">No se han recuperado documentos<\/span>/.test(raw)) return null;
+      return readAragon(JSON.parse(raw), origin, date);
+    }));
+    if (editions.every(edition => edition === null)) throw new Error("No se encontraron ediciones del BOA");
+    return editions.flatMap(edition => edition ?? []);
+  },
+  dogc_sumario: async () => {
+    const origin = "https://portaldogc.gencat.cat";
+    const query = async (endpoint, parameters) => {
+      const response = await fetchOfficialResponse(origin + "/eadop-rest/api/dogc/" + endpoint, {
+        method: "POST", body: new URLSearchParams({ language: "es", ...parameters }),
+      });
+      const result = await response.json();
+      const edition = result.sumaris?.[0];
+      if (!edition) throw new Error("Falta la edición del DOGC");
+      return edition;
+    };
+    const latest = await query("summaryLastPublishedDOGC", {});
+    let number = latest.numDOGC;
+    const records = [];
+    for (let index = 0; index < 3 && /^\d+$/.test(number ?? ""); index++) {
+      const edition = await query("summaryDOGC", { numDOGC: number });
+      records.push(...readDogc(edition, origin, number));
+      number = edition.previousNumDOGC;
+    }
+    if (!/^\d+$/.test(latest.numDOGC ?? "")) throw new Error("Falta el número de la última edición del DOGC");
+    return records;
+  },
   bor_sumario: async () => {
     const origin = "https://web.larioja.org";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
