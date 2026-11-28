@@ -1,9 +1,22 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  valenciaProvincialEdition, valenciaProvincialNotices,
+  valenciaProvincialEdition, valenciaProvincialNotices, zaragozaArchiveNotices, zaragozaPdfReference,
   readMurciaOpenData, readHuelva, readRiojaXml, riojaCalendar, readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
+
+test("Zaragoza uses the original notice number from the archived PDF", () => {
+  const base = "https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI";
+  const url = base + "?CMD=VEROBJ&MLKOB=12345";
+  const format = section => `<registro><docn>99999</docn><fecha>20261127</fecha>
+    <seccion>${section}</seccion><emisor>Ayuntamiento</emisor><titulo>Convocatoria de proceso selectivo</titulo>
+    <url>&lt;enlace&gt;${url.replace("&", "&amp;")}&lt;/enlace&gt;</url></registro>`;
+  const xml = `<documento>${format("Boletín Oficial de Aragón")}${format("VIII. Boletín Oficial de la Provincia de Zaragoza")}</documento>`;
+  const notices = zaragozaArchiveNotices(xml, base, "2026-11-22", "2026-11-28");
+  assert.deepEqual(notices.map(row => row.pdf), [url]);
+  assert.deepEqual(zaragozaPdfReference("Núm. 274   27 noviembre 2026  BOP Z 31  SECCIÓN SEXTA  Núm. 8082", notices[0].date),
+    { bulletin: "BOP Zaragoza 2026/274", reference: "2026/8082" });
+});
 
 test("Valencia preserves the PDF's registered CSV across publication years", () => {
   const base = "https://bop.dival.es";

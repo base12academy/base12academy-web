@@ -3,8 +3,8 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  castellonNotices, castellonReference, readProvincialEdicts, valenciaProvincialEdition, valenciaProvincialNotices,
-  readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  castellonNotices, castellonReference, readProvincialEdicts, valenciaProvincialEdition, valenciaProvincialNotices, zaragozaArchiveNotices, zaragozaPdfReference,
+  readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   readAragon, readCantabria, readDogc, readMurciaOpenData, readRiojaXml, riojaCalendar, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -488,18 +488,32 @@ const collectors = {
     return records;
   },
   bop_zaragoza_sumario: async () => {
-    const base = "https://bop.dpz.es/BOPZ/";
-    const read = async url => {
-      const response = await fetchOfficialResponse(url);
-      return new TextDecoder("windows-1252").decode(await response.arrayBuffer());
-    };
-    const editions = zaragozaIssues(await read(base), base);
-    const candidates = (await Promise.all(editions.map(async url => zaragozaArticles(await read(url), base)))).flat();
+    const base = "https://www.boa.aragon.es/cgi-bin/EBOA/BRSCGI";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const startDate = new Date(Date.parse(today + "T00:00:00Z") - 6 * 86_400_000).toISOString().slice(0, 10);
+    const params = new URLSearchParams({ CMD: "VERLST", OUTPUTMODE: "XML", BASE: "BZHT", DOCS: "1-400", SEC: "OPENDATABOAXML", SORT: "-PUBL", SEPARADOR: "",
+      "@PUBL-GE": startDate.replaceAll("-", ""), "@PUBL-LE": today.replaceAll("-", ""), NUMB: "", RANG: "", "TITU-C": "", "FDIS-C": "",
+      TITU: "", "ORGA-C": "", "TEXT-C": "", "SECC-C": "zaragoza", SECC: "", "SUBS-C": "" });
+    const response = await fetchOfficialResponse(base + "?" + params, { signal: AbortSignal.timeout(25_000) });
+    const xml = new TextDecoder("windows-1252").decode(await response.arrayBuffer());
+    const candidates = zaragozaArchiveNotices(xml, base, startDate, today);
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
     const records = [];
     for (let start = 0; start < candidates.length; start += 5) {
-      records.push(...await Promise.all(candidates.slice(start, start + 5).map(async item => ({
-        ...item, ...zaragozaReference(await read(item.url), item.date.slice(0, 4), base),
-      }))));
+      records.push(...await Promise.all(candidates.slice(start, start + 5).map(async item => {
+        const bytes = new Uint8Array(await (await fetchOfficialResponse(item.pdf)).arrayBuffer());
+        if (bytes.byteLength > 16_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+          throw new Error("El archivo del BOP de Zaragoza no devolvió un PDF válido");
+        }
+        const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+        try {
+          const content = await (await document.getPage(1)).getTextContent();
+          const header = content.items.slice(0, 30).map(line => line.str ?? "").join(" ");
+          return { ...item, ...zaragozaPdfReference(header, item.date) };
+        } finally {
+          await document.cleanup?.();
+        }
+      })));
     }
     return records;
   },
