@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  valenciaProvincialEdition, valenciaProvincialNotices,
+  readLleida, valenciaProvincialEdition, valenciaProvincialNotices,
   readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
@@ -82,6 +82,10 @@ function canaryProvincialPdfCollector(base, label, read) {
 }
 
 const collectors = {
+  bop_lleida_sumario: async () => {
+    const base = "https://ebop.diputaciolleida.cat/bop/";
+    return readLleida(await fetchOfficial(base), base);
+  },
   bop_valencia_sumario: async () => {
     const base = "https://bop.dival.es";
     const portal = await fetchOfficial(base + "/bop/xhtml/portal.xhtml");
