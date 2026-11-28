@@ -6,7 +6,7 @@ import {
   boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
-  murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readZamora, soriaEditions, zamoraEditions,
+  murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
 } from "../../../lib/opposition-territorial-summaries.ts";
 
 async function fetchOfficialResponse(url, options) {
@@ -78,14 +78,52 @@ const collectors = {
     }));
     return records.flat();
   },
+  dogv_sumario: async () => {
+    const origin = "https://dogv.gva.es";
+    const api = origin + "/dogv-portal/dogv";
+    const read = async path => JSON.parse(await fetchOfficial(api + path));
+    let edition = await read("/latest?lang=es_es");
+    const records = [];
+    for (let index = 0; index < 3; index++) {
+      const number = edition?.cabecera?.numeroDogv;
+      if (!Number.isInteger(number)) throw new Error("Falta el número del DOGV");
+      const versions = await read(`/${number}/versionesSumario`);
+      if (!Array.isArray(versions) || !versions.length || !versions.every(Number.isInteger)) {
+        throw new Error("El DOGV no devolvió las versiones del sumario");
+      }
+      const editions = versions.length === 1
+        ? [edition]
+        : await Promise.all(versions.map(order => read(`/${number}?ordenSumario=${order}&lang=es_es`)));
+      records.push(...editions.flatMap(issue => readValencia(issue, origin)));
+      if (index === 2) break;
+      const date = edition.fechaSumario.split("-").reverse().join("-");
+      const { fechaDogvAnterior: previous } = await read(`/anteriorYSiguiente?date=${date}&lang=es_es`);
+      if (!previous) break;
+      if (!/^20\d{2}-\d{2}-\d{2}$/.test(previous) || previous >= date) throw new Error("La fecha anterior del DOGV no es válida");
+      edition = await read(`?date=${previous}&lang=es_es`);
+    }
+    return records;
+  },
   borm_sumario: async () => {
     const origin = "https://www.borm.es";
-    const root = origin + "/services/boletin/";
-    const latest = await fetchOfficial(root + "ultimo");
+    const root = "https://borm.es/services/boletin/";
+    const read = async path => {
+      const url = new URL(path, root);
+      const response = await fetch(url, {
+        headers: { Accept: "application/xml", "Accept-Encoding": "identity" },
+        signal: AbortSignal.timeout(12_000),
+      });
+      const actual = new URL(response.url);
+      if (!response.ok || !["borm.es", "www.borm.es"].includes(actual.host) || actual.protocol !== "https:" || actual.pathname !== url.pathname) {
+        throw new Error(`El BORM no devolvió el recurso oficial solicitado (HTTP ${response.status}, dominio ${actual.hostname})`);
+      }
+      return await response.text();
+    };
+    const latest = await read("ultimo");
     let date = murciaDates(latest, "BoletinDTO").date;
     const records = [];
     for (let index = 0; index < 4 && date; index++) {
-      const summary = await fetchOfficial(root + "fecha/" + date + "/sumario");
+      const summary = await read("fecha/" + date + "/sumario");
       records.push(...readMurcia(summary, origin, date));
       date = murciaDates(summary, "SumarioBoletinDTO").previous;
     }

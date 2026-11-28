@@ -463,3 +463,26 @@ export function readCantabria(html: string, base: string) {
     return { reference, date, bulletin: `BOC ${date.slice(0, 4)}/${number}`, title, organisation, url: pdf, pdf };
   });
 }
+
+interface ValencianEdition {
+  cabecera: { numeroDogv: number };
+  fechaSumario: string;
+  disposiciones: { titulo: string; fechaPublicacion: string; codigoInsercion: string; organismo: string; urlPdf: string }[];
+}
+
+export function readValencia(edition: ValencianEdition, base: string) {
+  const number = edition.cabecera?.numeroDogv;
+  if (!Number.isInteger(number) || !Array.isArray(edition.disposiciones)) throw new Error("El DOGV no devolvió una edición");
+  const date = convert(edition.fechaSumario);
+  const year = date.slice(0, 4);
+  return selected(edition.disposiciones, row => {
+    const title = plain(row.titulo);
+    if (!isSelection(title)) return;
+    const reference = row.codigoInsercion;
+    if (!reference?.startsWith(year + "/") || !/^20\d{2}\/\d+$/.test(reference) || convert(row.fechaPublicacion) !== date) {
+      throw new Error("La referencia del DOGV no coincide con la edición");
+    }
+    const pdf = official(row.urlPdf, base);
+    return { reference, date, bulletin: `DOGV ${number}`, title, organisation: row.organismo || null, url: pdf, pdf };
+  });
+}
