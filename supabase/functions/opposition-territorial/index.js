@@ -2,6 +2,10 @@ import {
   bomeIssues, readAvilaFeed, readBocFeed, readBocmFeed, readBocylFeed, readBojaFeed, readBomeIssue,
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
+import {
+  catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
+  readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
+} from "../../../lib/opposition-territorial-summaries.ts";
 
 async function fetchOfficialResponse(url) {
   const response = await fetch(url, { headers: { "Accept-Encoding": "identity" }, signal: AbortSignal.timeout(12_000) });
@@ -23,7 +27,75 @@ async function fetchOfficial(url) {
   throw new Error("No se pudo leer la fuente oficial");
 }
 
+function openCmsCollector(origin, label) {
+  return async () => {
+    const index = origin + "/publica/consulta-de-bops/";
+    const issue = openCmsLatest(await fetchOfficial(index), origin);
+    return readOpenCmsIssue(await fetchOfficial(issue), origin, label);
+  };
+}
+
+function catalanCollector(index, label) {
+  return async () => {
+    const first = await fetchOfficial(index);
+    const records = readCatalanBop(first, index, label);
+    const pages = catalanPages(first, index);
+    for (let start = 0; start < pages.length; start += 5) {
+      const batch = pages.slice(start, start + 5);
+      records.push(...(await Promise.all(batch.map(async url => readCatalanBop(await fetchOfficial(url), url, label)))).flat());
+    }
+    if (new Set(records.map(x => x.date)).size > 1) throw new Error("El boletín cambió durante la lectura");
+    return [...new Map(records.map(record => [record.reference, record])).values()];
+  };
+}
+
 const collectors = {
+  bop_granada_sumario: openCmsCollector("https://bop.dipgra.es", "BOP Granada"),
+  bop_huesca_sumario: openCmsCollector("https://bop.dphuesca.es", "BOP Huesca"),
+  bop_barcelona_sumario: catalanCollector("https://bop.diba.cat/butlleti-del-dia", "BOPB"),
+  bop_tarragona_sumario: catalanCollector("https://aplicacions.dipta.cat/bopt/web/butlleti-del-dia", "BOPT"),
+  bopa_sumario: async () => {
+    const origin = "https://miprincipado.asturias.es";
+    return readAsturias(await fetchOfficial(origin + "/bopa/ultimos-boletines?p_r_p_summaryLastBopa=true"), origin);
+  },
+  docm_sumario: async () => {
+    const url = "https://docm.jccm.es/portaldocm/sumario.do";
+    const response = await fetchOfficialResponse(url);
+    return readDocm(await response.text(), response.url);
+  },
+  bopv_rss: async () => {
+    const origin = "https://www.euskadi.eus";
+    const response = await fetchOfficialResponse(origin + "/bopv2/datos/Ultimo.xml");
+    return readBopv(new TextDecoder("windows-1252").decode(await response.arrayBuffer()), origin);
+  },
+  bop_coruna_sumario: async () => {
+    const origin = "https://bop.dacoruna.gal";
+    return readCoruna(await fetchOfficial(origin + "/bopportal/ultimoBoletin"), origin);
+  },
+  bop_cordoba_sumario: async () => {
+    const origin = "https://bop.dipucordoba.es";
+    return readCordoba(await fetchOfficial(origin + "/"), origin);
+  },
+  bop_lugo_sumario: async () => {
+    const origin = "https://www.deputacionlugo.gal";
+    return readLugo(await fetchOfficial(origin + "/boletin-oficial-da-provincia-de-lugo/ultimo-bop"), origin);
+  },
+  bop_jaen_sumario: async () => {
+    const origin = "https://bop.dipujaen.es";
+    const issues = jaenEditions(await fetchOfficial(origin + "/"), origin);
+    const responses = await Promise.all(issues.map(async url => {
+      const response = await fetchOfficialResponse(url);
+      const html = new TextDecoder("windows-1252").decode(await response.arrayBuffer());
+      return /id=['"]noBoletin['"]/i.test(html) ? null : readJaen(html, origin);
+    }));
+    if (responses.every(rows => rows === null)) throw new Error("No se encontró una edición reciente del BOP de Jaén");
+    return responses.flatMap(rows => rows ?? []);
+  },
+  bop_pontevedra_sumario: async () => {
+    const origin = "https://boppo.depo.gal";
+    const issues = pontevedraEditions(await fetchOfficial(origin + "/es"), origin);
+    return (await Promise.all(issues.map(async url => readPontevedra(await fetchOfficial(url), origin)))).flat();
+  },
   boja_atom: async () => {
     const records = readBojaFeed(await fetchOfficial("https://www.juntadeandalucia.es/boja/distribucion/s53.xml"));
     const verified = [];

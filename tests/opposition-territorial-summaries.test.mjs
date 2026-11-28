@@ -1,0 +1,46 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  catalanPages, openCmsLatest, readAsturias, readCatalanBop, readOpenCmsIssue,
+} from "../lib/opposition-territorial-summaries.ts";
+
+test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
+  const base = "https://bop.dipgra.es";
+  const issue = '/publica/consulta-de-bops/buscador/BOP-27-11-2026/';
+  assert.equal(openCmsLatest(`<a href="${issue}">Ver boletín</a>`, base), base + issue);
+  const [notice] = readOpenCmsIssue(`
+    <h2><strong>BOP núm. 230</strong> del 27/11/2026</h2>
+    <li class="elementoListado pagina_1">
+      <a href="/publica/buscador-anuncios/anuncio/lista/">Ir al detalle</a>
+      <h3 class="titulo_elemento">Lista provisional de admitidos al proceso selectivo</h3>
+      <div class="campoPersonalizado campo_1"><div>Ayuntamiento</div></div>
+      <div class="campoPersonalizado campo_3">BOP-GRA-2026-230033</div>
+    </li>`, base, "BOP Granada");
+  assert.equal(notice.reference, "BOP-GRA-2026-230033");
+  assert.equal(notice.date, "2026-11-27");
+  assert.equal(notice.organisation, "Ayuntamiento");
+});
+
+test("uses the edition date for BOPA entries when the viewer link contains a different date", () => {
+  const base = "https://miprincipado.asturias.es";
+  const [notice] = readAsturias(`
+    <h1 class="gpa-mt-xl">Boletín Nº 230 del viernes 27 de noviembre de 2026</h1>
+    <div id="bopa-boletin">
+      <dl><dt>Convocatoria para proveer plazas. <strong>[Cód. 2026-09531]</strong></dt>
+      <dd><a href="/bopa/disposiciones?p_r_p_dispositionReference=2026-09531&amp;p_r_p_dispositionDate=28%2F11%2F2026">Texto</a></dd></dl>
+    </div>`, base);
+  assert.equal(notice.reference, "2026-09531");
+  assert.equal(notice.date, "2026-11-27");
+  assert.equal(notice.pdf, null);
+});
+
+test("reads Catalan notices using the published register and restricts pagination to the same site", () => {
+  const base = "https://bop.diba.cat/butlleti-del-dia";
+  const [notice] = readCatalanBop(`
+    <div class="card-body"><h3 class="card-title h6"><a href="/anunci/4019972/proces">Ajuntament</a></h3>
+    <p>Convocatòria del procés de selecció de personal per constituir una borsa de treball.</p>
+    <ul><li><span>Registre</span>: 202610185346</li><li><span>Data de publicació</span>: 27/11/2026</li></ul></div>`, base, "BOPB");
+  assert.equal(notice.reference, "202610185346");
+  assert.deepEqual(catalanPages('<a href="/butlleti-del-dia/3">3</a><a href="https://unrelated.example/butlleti-del-dia/4">4</a>', base),
+    [base + "/2", base + "/3"]);
+});

@@ -1,0 +1,232 @@
+import { isSelectionNotice, type BulletinPublication } from "./opposition-bulletins.ts";
+
+const months = "enero febrero marzo abril mayo junio julio agosto septiembre octubre noviembre diciembre".split(" ");
+const dates = /\b(\d{2})[/-](\d{2})[/-](20\d{2})\b/;
+
+function plain(value: string) {
+  return value.replace(/<!\[CDATA\[([\s\S]*?)\]\]>/g, "$1")
+    .replace(/<[^>]*>/g, " ")
+    .replace(/&(?:amp|#38);/g, "&")
+    .replace(/&#(\d{1,6});/g, (_, raw) => String.fromCodePoint(Math.min(Number(raw), 0x10ffff)))
+    .replace(/&([a-z]+);/gi, (entity, name) => {
+      const named: Record<string, string> = { nbsp: " ", ordm: "º", ordf: "ª", quot: '"', apos: "'", ccedil: "ç" };
+      return named[name] ?? (name.endsWith("acute") && name.length === 6 ? (name[0] + "\u0301").normalize("NFC") : entity);
+    })
+    .replace(/\s+/g, " ").trim();
+}
+
+function isSelection(title: string) {
+  return isSelectionNotice(title) || /proc[eé]s (?:selectiu|de selecci[oó])|borsa (?:de treball|d['’]ocupaci[oó])|concurs[ -]oposici[oó]|bolsa de emprego|proceso de selecci[oó]n|(?:bases|convocat[oò]ria)[^.]{0,120}(?:praza[ s]|plaça[ s]|personal)|oposiciones[^.]{0,90}(?:funcionari|pruebas)/i.test(title);
+}
+
+function convert(date: string) {
+  const match = date.match(dates);
+  if (!match) throw new Error("Falta la fecha del boletín");
+  return `${match[3]}-${match[2]}-${match[1]}`;
+}
+
+function links(html: string) {
+  return [...html.matchAll(/<a\b[^>]*\bhref\s*=\s*['"]([^'"]+)['"][^>]*>([\s\S]*?)<\/a>/gi)]
+    .map(([, href, body]) => ({ href: href.replace(/&amp;/g, "&"), title: plain(body) }));
+}
+
+function official(href: string, base: string) {
+  const target = new URL(href, base);
+  if (target.origin !== new URL(base).origin || target.username || target.password) throw new Error("Enlace fuera de la sede oficial");
+  return target.href;
+}
+
+function required(value: string | undefined | null, field: string) {
+  if (!value) throw new Error(`No figura ${field} en el sumario oficial`);
+  return value;
+}
+
+function selected<T>(records: T[], build: (item: T) => BulletinPublication | undefined) {
+  if (!records.length) throw new Error("El sumario oficial no devolvió anuncios reconocibles");
+  return records.flatMap(row => {
+    const record = build(row);
+    return record ? [record] : [];
+  });
+}
+
+const calendarTitle = /<h[12]\b[^>]*>([\s\S]*?BOP\s+n[úu]m\.\s*\d+[\s\S]*?)<\/h[12]>/gi;
+
+export function readOpenCmsIssue(html: string, base: string, label: string) {
+  const headings = [...html.matchAll(calendarTitle)];
+  const heading = plain(headings.at(-1)?.[1] ?? "");
+  const number = required(heading.match(/BOP\s+n[úu]m\.\s*(\d+)/i)?.[1], "el número");
+  const date = convert(heading);
+  return selected([...html.matchAll(/<li\b[^>]*class="elementoListado\b[^"]*"[^>]*>([\s\S]*?)<\/li>/gi)], ([, row]) => {
+    const title = plain(row.match(/<h3\b[^>]*class="titulo_elemento"[^>]*>([\s\S]*?)<\/h3>/i)?.[1] ?? "");
+    if (!isSelection(title)) return;
+    const ref = required(plain(row.match(/class="campoPersonalizado campo_3">([^<]+)/)?.[1] ?? ""), "el CVE o CSV");
+    if (!/^[A-Z][A-Z-]+-20\d{2}-\d+$/.test(ref)) throw new Error("Código del anuncio inesperado");
+    const entry = links(row).find(link => link.href.startsWith("/publica/buscador-anuncios/anuncio/"));
+    const organisation = plain(row.match(/class="campoPersonalizado campo_1">\s*(?:<div[^>]*>\s*)?([^<]+)/)?.[1] ?? "") || null;
+    return { reference: ref, date, bulletin: `${label} ${date.slice(0, 4)}/${number}`, title, organisation,
+      url: official(required(entry?.href,"el enlace del anuncio"), base), pdf: null };
+  });
+}
+
+export function openCmsLatest(html: string, base: string) {
+  const path = links(html).find(x => /^\/publica\/consulta-de-bops\/buscador\/BOP-\d{2}-\d{2}-20\d{2}\/$/.test(x.href))?.href;
+  return official(required(path, "el enlace al boletín del día"), base);
+}
+
+export function readAsturias(html: string, base: string) {
+  const heading = plain(html.match(/<h1\b[^>]*class="gpa-mt-xl"[^>]*>([^<]*)/)?.[1] ?? "");
+  const number = required(heading.match(/Boletín Nº\s*(\d+)/i)?.[1], "el número del BOPA");
+  const [, dayOfMonth, monthName, yearOfIssue] = heading.match(/\b(\d{1,2}) de (\w+) de (20\d{2})\b/i) ?? [];
+  const monthOfIssue = months.indexOf(monthName?.toLowerCase()) + 1;
+  if (!yearOfIssue || !monthOfIssue) throw new Error("Falta la fecha del BOPA");
+  const date = `${yearOfIssue}-${String(monthOfIssue).padStart(2,"0")}-${dayOfMonth.padStart(2,"0")}`;
+  const scope = required(html.split(/id="bopa-boletin"/)[1], "el bloque de disposiciones");
+  return selected([...scope.matchAll(/<dl>\s*<dt>([\s\S]*?)<\/dt>\s*<dd>([\s\S]*?)<\/dd>\s*<\/dl>/gi)], ([, headline, row]) => {
+    const title = plain(headline);
+    if (!isSelection(title)) return;
+    const rowLinks = links(row);
+    const document = rowLinks.find(link => /\/bopa\/20\d{2}\/\d{2}\/\d{2}\/20\d{2}-\d+\.pdf$/.test(link.href));
+    const reference = required(title.match(/\[Cód\.\s*(20\d{2}-\d+)\]/i)?.[1], "el código del BOPA");
+    const pdf = document ? official(document.href, base) : null;
+    const article = rowLinks.find(link => link.href.includes(`p_r_p_dispositionReference=${reference}&`))?.href;
+    return { reference, date, bulletin: `BOPA ${yearOfIssue}/${number}`, title, organisation: null,
+      url: official(required(pdf ?? article,"el documento del BOPA"), base), pdf };
+  });
+}
+
+export function readDocm(html: string, base: string) {
+  const [, datePath, number] = html.match(/ruta=(20\d{2}\/\d{2}\/\d{2})\/pdf\/docm_(\d+)\.pdf/) ?? [];
+  if (!datePath || !number) throw new Error("No se reconoció la edición del DOCM");
+  const date = datePath.replaceAll("/", "-");
+  return selected([...html.matchAll(/<p\b[^>]*class\s*=\s*"sumario"[^>]*>([\s\S]*?)<\/p>/gi)], ([, row]) => {
+    const title = plain(row);
+    if (!isSelection(title)) return;
+    const link = links(row).find(entry => /\/pdf\/20\d{2}_\d+\.pdf/.test(entry.href));
+    const href = required(link?.href, "el enlace del DOCM");
+    const ref = required(href.match(/\/pdf\/(20\d{2}_\d+)\.pdf/)?.[1], "el NID").replace("_", "/");
+    const pdf = official(href, base);
+    return { reference: ref, date, bulletin: `DOCM ${date.slice(0, 4)}/${number}`, title, organisation: null, url: pdf, pdf };
+  });
+}
+
+export function readBopv(xml: string, base: string) {
+  const [, number, rawDate] = xml.match(/Boletín Nº\s*(\d+),\s*fecha\s*(\d{2}\/\d{2}\/20\d{2})/i) ?? [];
+  if (!number || !rawDate) throw new Error("No se reconoció la edición del BOPV");
+  const date = convert(rawDate);
+  return selected([...xml.matchAll(/<item>([\s\S]*?)<\/item>/gi)], ([, row]) => {
+    const title = plain(row.match(/<title>([\s\S]*?)<\/title>/i)?.[1] ?? "");
+    if (!isSelection(title)) return;
+    const href = required(plain(row.match(/<link>([^<]+)<\/link>/i)?.[1] ?? ""), "el enlace del BOPV");
+    const [, year, numberOfNotice] = href.match(/\/datos\/(20\d{2})\/\d{2}\/\d{2}(\d{5})a\.shtml$/) ?? [];
+    if (!year || !numberOfNotice) throw new Error("Número de disposición inesperado");
+    return { reference: `${year}/${Number(numberOfNotice)}`, date, bulletin: `BOPV ${year}/${number}`, title, organisation: null, url: official(href, base), pdf: null };
+  });
+}
+
+export function readCoruna(html: string, base: string) {
+  const [, year, month, day] = html.match(/id="rutaRelativa"[^>]*value="\/publicado\/(20\d{2})\/(\d{2})\/(\d{2})"/) ?? [];
+  const number = html.match(/href\s*=\s*"bop_(\d+)\.pdf"/)?.[1];
+  if (!year || !number) throw new Error("No se reconoció la edición del BOP de A Coruña");
+  const date = `${year}-${month}-${day}`;
+  return selected([...html.matchAll(/<p\s+class\s*=\s*"resumenSumario"[^>]*>([\s\S]*?)<\/p>/gi)], ([, row]) => {
+    const [identifier, entry, , htmlEntry] = links(row);
+    if (!entry || !isSelection(entry.title)) return;
+    const reference = required(identifier?.title.match(/^20\d{2}\/\d+$/)?.[0], "el número de anuncio");
+    const pathname = `/bopportal/publicado/${year}/${month}/${day}/`;
+    if (!/^20\d{2}_\d+\.pdf$/.test(entry.href)) throw new Error("PDF del BOP de A Coruña inesperado");
+    const pdf = official(pathname + entry.href, base);
+    const url = htmlEntry && /^20\d{2}_\d+\.html$/.test(htmlEntry.href) ? official(pathname + htmlEntry.href, base) : pdf;
+    return { reference, date, bulletin: `BOP A Coruña ${year}/${number}`, title: entry.title, organisation: null, url, pdf };
+  });
+}
+
+export function readCordoba(html: string, base: string) {
+  const [, rawDate, issue] = html.match(/\/visor-pdf\/(\d{2}-\d{2}-20\d{2})\/(BOP-S-20\d{2}-\d+)\.pdf/) ?? [];
+  if (!rawDate || !issue) throw new Error("No se reconoció la edición del BOP de Córdoba");
+  const date = convert(rawDate);
+  return selected([...html.matchAll(/<li\b[^>]*class="announcement\b[^"]*"[^>]*>\s*<p>([\s\S]*?)<\/p>([\s\S]*?)<\/li>/gi)], ([, headline, row]) => {
+    const title = plain(headline);
+    if (!isSelection(title)) return;
+    const pdfLink = links(row).find(link => /\/BOP-A-20\d{2}-\d+\.pdf$/.test(link.href));
+    const reference = required(pdfLink?.href.match(/\/(BOP-A-20\d{2}-\d+)\.pdf$/)?.[1], "el CVE del BOP de Córdoba");
+    const url = official(pdfLink!.href, base);
+    return { reference, date, bulletin: issue, title, organisation: null, url, pdf: url };
+  });
+}
+
+export function readLugo(html: string, base: string) {
+  const rawDate = required(html.match(/BOP DE (\d{2}\/\d{2}\/20\d{2})/i)?.[1], "la fecha del BOP de Lugo");
+  const date = convert(rawDate);
+  return selected(links(html).filter(link => /\/\d{2}-\d{2}-20\d{2}\.pdf#page=\d+$/.test(link.href)), row => {
+    if (!isSelection(row.title)) return;
+    const notice = row.title.match(/\(P[ÁA]X\.\s*\d+(?:\s*[,–-]\s*\d+)?\s*,\s*R\.\s*(\d+)\)\s*$/i);
+    const reference = `${date.slice(0, 4)}/${required(notice?.[1],"el registro del BOP de Lugo")}`;
+    const url = official(row.href, base);
+    return { reference, date, bulletin: `BOP Lugo ${date}`, title: row.title.replace(notice![0], "").trim(), organisation: null, url, pdf: url };
+  });
+}
+
+export function readJaen(html: string, base: string) {
+  const [, rawDate, edition] = html.match(/fechaBoletin=(20\d{2}-\d{2}-\d{2})(?:&amp;|&)numeroBoletin=(\d+)/i) ?? [];
+  const date = rawDate ?? html.match(/fechaBoletin=(20\d{2}-\d{2}-\d{2})/)?.[1];
+  if (!date) throw new Error("No se reconoció la fecha de Jaén");
+  return selected([...html.matchAll(/<article>\s*<p\s+class=['"]edicto['"]>([\s\S]*?)<\/p>([\s\S]*?)<\/article>/gi)], ([, headline, row]) => {
+    const title = plain(headline);
+    if (!isSelection(title)) return;
+    const href = required(links(row).find(x => x.href.includes("numeroEdicto="))?.href,"el enlace de Jaén");
+    const reference = required(row.match(/\b(BOP-20\d{2}-\d+)\.pdf/)?.[1],"el número de edicto");
+    const url = official(href, base);
+    return { reference, date, bulletin: `BOP Jaén ${edition ? date.slice(0, 4) + "/" + edition : date}`, title, organisation: null, url, pdf: url };
+  });
+}
+
+export function jaenEditions(html: string, base: string) {
+  const todayMadrid = new Intl.DateTimeFormat("en-CA", {timeZone:"Europe/Madrid",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+  const day = links(html).filter(x => /^\/bop\/\d{2}-\d{2}-20\d{2}$/.test(x.href))
+    .filter(x => convert(x.href) <= todayMadrid).sort((a,b) => convert(b.href).localeCompare(convert(a.href))).slice(0,4);
+  if (!day.length) throw new Error("No se reconoció el calendario de Jaén");
+  return day.map(x => official(x.href,base));
+}
+
+export function readPontevedra(html: string, base: string) {
+  const [, year, month, day, edition] = html.match(/bop\.PONTEVEDRA\.(20\d{2})(\d{2})(\d{2})\.(\d+)\.pdf/) ?? [];
+  if (!year || !edition) throw new Error("No se reconoció la edición del BOPPO");
+  const date = `${year}-${month}-${day}`;
+  return selected([...html.matchAll(/<p\b[^>]*class="sumario"[^>]*>([\s\S]*?)<\/p>/gi)], ([, row]) => {
+    const entry = links(row)[0];
+    if (!entry || !isSelection(entry.title)) return;
+    const reference = required(entry.href.match(/\/detalle\/-\/boppo\/20\d{2}\/\d{2}\/\d{2}\/(20\d{8})$/)?.[1], "el código de anuncio del BOPPO");
+    return { reference, date, bulletin: `BOPPO ${year}/${edition}`, title: entry.title, organisation: null, url: official(entry.href,base), pdf: null };
+  });
+}
+
+export function pontevedraEditions(html: string, base: string) {
+  const paths = [...new Set(links(html).map(x => new URL(x.href, base)).filter(url =>
+    url.origin === new URL(base).origin && /^\/detalle\/-\/boppo\/20\d{2}\/\d{2}\/\d{2}$/.test(url.pathname)).map(url => url.pathname))].sort().slice(-3);
+  if (!paths.length) throw new Error("No se reconoció el calendario del BOPPO");
+  return paths.map(path => official(path,base));
+}
+
+export function readCatalanBop(html: string, base: string, label: string) {
+  const rows = html.split(/<div\s+class="card-body">/).slice(1);
+  return selected(rows, block => {
+    const row = block.split(/<\/li>\s*<\/ul>/,1)[0];
+    const heading = row.match(/<h3\b[^>]*class="card-title[^"]*"[^>]*>([\s\S]*?)<\/h3>/)?.[1];
+    const title = plain(row.match(/<\/h3>\s*<p[^>]*>([\s\S]*?)<\/p>/)?.[1] ?? "");
+    if (!heading || !isSelection(title)) return;
+    const entry = links(heading).find(link => /\/anunci\/\d+\//.test(link.href));
+    const reference = required(plain(row).match(/Registre\s*:\s*(20\d{2}[-\d]+)\b/i)?.[1],"el registro del BOP");
+    const date = convert(required(plain(row).match(/Data de publicació\s*:\s*(\d{2}\/\d{2}\/20\d{2})/i)?.[1],"la fecha del anuncio"));
+    return { reference, date, bulletin: `${label} ${date}`, title, organisation: entry?.title ?? null,
+      url: official(required(entry?.href,"el enlace del anuncio"),base), pdf:null };
+  });
+}
+
+export function catalanPages(html: string, base: string) {
+  const path = new URL(base).pathname.replace(/\/$/,"");
+  const pages = links(html).map(x => new URL(x.href,base)).filter(u => u.origin === new URL(base).origin && u.pathname.startsWith(path+"/"))
+    .flatMap(u => /^\/\d+$/.test(u.pathname.slice(path.length)) ? [Number(u.pathname.slice(path.length+1))] : []);
+  const last = Math.max(1,...pages);
+  if (last > 30) throw new Error("Demasiadas páginas en el sumario del BOP");
+  return Array.from({length:last-1}, (_, i) => official(path+"/"+(i+2),base));
+}
