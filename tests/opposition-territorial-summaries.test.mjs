@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
+  readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
 
 test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
@@ -70,4 +70,28 @@ test("Cáceres validates the notice CSV and Madrid publication date", () => {
   assert.equal(notice.reference, row.csv);
   assert.equal(notice.organisation, row.nombreEntidad);
   assert.throws(() => readCaceres([{ ...row, urlPdf: row.urlPdf.replace("5556", "5557") }], base, "2026-11-27"), /CSV/);
+});
+
+test("Tenerife uses the register number from the official PDF summary", () => {
+  const pdf = "https://www.bopsantacruzdetenerife.es/boletines/2026/27-11-26/27-11-26.pdf";
+  const pages = [`Número 144 Viernes, 27 de noviembre de 2026 SUMARIO NÚMERO REGISTRO
+    2389428 Anuncio relativo a la convocatoria pública para la provisión de plazas de Administrativo/a ...... 31771
+    433433 Información pública de la Asociación de Empresarios ............. 31770`];
+  const [notice] = readTenerife(pages, pdf, "2026-11-27");
+  assert.equal(notice.reference, "2389428");
+  assert.equal(notice.pdf, pdf);
+  assert.throws(() => readTenerife(pages, pdf, "2026-11-26"), /sumario/);
+});
+
+test("Toledo reads the insertion number and issuer within the edition", () => {
+  const base = "https://bop.diputoledo.es/webEbop/";
+  const [notice] = readToledo(`
+    <h1>Boletín número 227 publicado el día 27/11/2026</h1>
+    <h3 class="publisherBlock">Anunciante : AYUNTAMIENTO</h3>
+    <ul class="announceResumenList">
+      <li><a href="DocGet?id=26115429;0&amp;insert_number=5434&amp;insert_year=2026">Ver anuncio</a></li>
+      <li><strong>Resumen/Asunto : </strong>Convocatoria y Bases proceso selectivo urgente</li>
+    </ul>`, base, "2026-11-27");
+  assert.equal(notice.reference, "2026/5434");
+  assert.equal(notice.organisation, "AYUNTAMIENTO");
 });

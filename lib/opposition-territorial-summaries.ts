@@ -716,3 +716,92 @@ export function readGipuzkoa(html: string, issue: string, date: string) {
     return { reference, date, bulletin: `BOG ${date.slice(0, 4)}/${number}`, title, organisation: null, url, pdf };
   });
 }
+
+export function salamancaDates(html: string, today: string) {
+  const list = required(html.match(/var enabledDays\s*=\s*\[([^\]]+)\]/)?.[1], "el calendario de Salamanca");
+  return [...new Set([...list.matchAll(/"(\d{2}\/\d{2}\/20\d{2})"/g)].map(match => convert(match[1])))]
+    .filter(date => date <= today).sort().slice(-5);
+}
+
+export function readSalamanca(html: string, base: string, expected: string) {
+  const heading = required(html.match(/<h2>Boletín del día ([^<]+)/i)?.[1], "la fecha del BOP de Salamanca");
+  const date = convert(heading);
+  if (date !== expected) throw new Error("La fecha del BOP de Salamanca no coincide");
+  const compact = date.replaceAll("-", "");
+  const rows = [...html.matchAll(/<div style="margin-left:(?:30|40)px;margin-top:10px">\s*([^<]+)\s*(?:<br\s*\/?\s*>\s*)+\s*(<a\b[^>]+>[^<]+<\/a>)/gi)];
+  return selected(rows, ([, body, anchor]) => {
+    const title = plain(body);
+    if (!isSelection(title)) return;
+    const link = links(anchor)[0];
+    const ref = link?.href.match(/\/(BOP-SA-20\d{6}-\d+)\.pdf$/i)?.[1];
+    if (!ref || !ref.startsWith(`BOP-SA-${compact}-`)) throw new Error("El código del BOP de Salamanca no coincide");
+    const pdf = official(link.href, base);
+    return { reference: ref, date, bulletin: `BOP Salamanca ${date}`, title, organisation: null, url: pdf, pdf };
+  });
+}
+
+export function toledoIssues(html: string, base: string, today: string) {
+  const dates = links(html).flatMap(({ href, title }) => {
+    const match = href.match(/^ebopResumen\.jsp\?publication_date=(\d{2}\/\d{2}\/20\d{2})&publication_date_to=\1$/);
+    return match && /^\d{1,2}$/.test(title) ? [convert(match[1])] : [];
+  });
+  return [...new Set(dates)].filter(date => date <= today).sort().slice(-5).map(date => {
+    const query = date.split("-").reverse().join("/");
+    return { date, url: official(`ebopResumen.jsp?publication_date=${query}&publication_date_to=${query}`, base) };
+  });
+}
+
+export function readToledo(html: string, base: string, expected: string) {
+  const [, number, label] = html.match(/<h1>Boletín número\s+(\d+)\s+publicado el día\s+(\d{2}\/\d{2}\/20\d{2})/i) ?? [];
+  if (!number || !label || convert(label) !== expected) throw new Error("La fecha del BOP de Toledo no coincide");
+  const year = expected.slice(0, 4);
+  const blocks = html.split(/<h3 class="publisherBlock">Anunciante\s*:\s*/i).slice(1);
+  const rows = blocks.flatMap(block => {
+    const [publisher] = block.split("</h3>");
+    return [...block.matchAll(/<ul class="announceResumenList">([\s\S]*?)<\/ul>/gi)]
+      .map(([, detail]) => ({ organisation: plain(publisher), detail }));
+  });
+  return selected(rows, ({ organisation, detail }) => {
+    const title = plain(detail.match(/Resumen\/Asunto\s*:\s*<\/strong>([\s\S]*?)<\/li>/i)?.[1] ?? "");
+    if (!isSelection(title) && !/plantilla correctora[^.]{0,30}\.\s*selecci[oó]n personal|pruebas selectivas para|bases de convocatoria provisi[oó]n/i.test(title)) return;
+    const link = links(detail).find(a => /^DocGet\?id=\d+;\d+&insert_number=\d+&insert_year=20\d{2}$/.test(a.href));
+    const pdf = official(required(link?.href, "el anuncio del BOP de Toledo"), base);
+    const params = new URL(pdf).searchParams;
+    const ref = params.get("insert_number");
+    if (params.get("insert_year") !== year || !ref) throw new Error("La referencia del BOP de Toledo no coincide");
+    return { reference: `${year}/${ref}`, date: expected, bulletin: `BOP Toledo ${year}/${number}`,
+      title, organisation, url: pdf, pdf };
+  });
+}
+
+export function tenerifeIssues(html: string, base: string, today: string) {
+  const dates = links(html).flatMap(({ href }) => {
+    const date = href.match(/^sumario\.php\?codigopub=1&fecha_mas_reciente=(20\d{2}-\d{2}-\d{2})$/)?.[1];
+    return date && date <= today ? [date] : [];
+  });
+  return [...new Set(dates)].sort().slice(-3).map(date => ({
+    date, url: official(`sumario.php?codigopub=1&fecha_mas_reciente=${date}`, base),
+  }));
+}
+
+export function tenerifePdf(html: string, base: string, date: string) {
+  const suffix = date.slice(2).split("-").reverse().join("-");
+  const end = `/boletines/${date.slice(0, 4)}/${suffix}/${suffix}.pdf`;
+  const path = links(html).find(({ href }) => href.endsWith(end))?.href;
+  return official(required(path, "el PDF del BOP de Tenerife"), base);
+}
+
+export function readTenerife(pages: string[], pdf: string, expected: string) {
+  const first = pages[0] ?? "";
+  const date = spanishDate(first);
+  const number = first.match(/Número\s+(\d{1,4})\b/i)?.[1];
+  const toc = first.split(/SUMARIO/i)[1];
+  if (date !== expected || !number || !toc) throw new Error("No se reconoció el sumario del BOP de Tenerife");
+  const rows = [toc, ...pages.slice(1)].flatMap(body => [...body.matchAll(/(?:^|\s)(\d{5,8})\s+([^\d\s][\s\S]{4,1800}?)\s*\.{3,}\s*\d{3,7}(?=\s|$)/gi)]);
+  return selected(rows, ([, reference, heading]) => {
+    const title = plain(heading);
+    if (!isSelection(title) && !/convocatoria p[uú]blica para la (?:provisi[oó]n|cobertura)|tribunal calificador de la convocatoria p[uú]blica/i.test(title)) return;
+    return { reference, date, bulletin: `BOP Tenerife ${date.slice(0, 4)}/${number}`, title,
+      organisation: null, url: pdf, pdf };
+  });
+}

@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -52,6 +52,49 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bop_tenerife_sumario: async () => {
+    const base = "https://www.bopsantacruzdetenerife.es/bopsc2/";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const editions = tenerifeIssues(await fetchOfficial(base + "main1.php"), base, today);
+    if (!editions.length) throw new Error("El calendario del BOP de Tenerife no devolvió ediciones");
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    for (const { date, url } of editions) {
+      const pdf = tenerifePdf(await fetchOfficial(url), base, date);
+      const bytes = new Uint8Array(await (await fetchOfficialResponse(pdf)).arrayBuffer());
+      if (bytes.byteLength > 20_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Tenerife no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const pages = [];
+        for (let index = 1; index <= Math.min(4, document.numPages); index++) {
+          const contents = await (await document.getPage(index)).getTextContent();
+          pages.push(contents.items.map(item => item.str ?? "").join(" "));
+        }
+        records.push(...readTenerife(pages, pdf, date));
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
+  bop_salamanca_sumario: async () => {
+    const base = "https://sede.diputaciondesalamanca.gob.es/opencms/sede/BOP/index.jsp";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const dates = salamancaDates(await fetchOfficial(base), today);
+    if (!dates.length) throw new Error("El calendario de Salamanca no devolvió ediciones");
+    return (await Promise.all(dates.map(async date => readSalamanca(
+      await fetchOfficial(base + "?fechaBoletin=" + date), base, date
+    )))).flat();
+  },
+  bop_toledo_sumario: async () => {
+    const base = "https://bop.diputoledo.es/webEbop/";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const editions = toledoIssues(await fetchOfficial(base + "ebopCalendar.jsp"), base, today);
+    if (!editions.length) throw new Error("El calendario de Toledo no devolvió ediciones");
+    return (await Promise.all(editions.map(async ({ url, date }) => readToledo(await fetchOfficial(url), base, date)))).flat();
+  },
   bop_alicante_sumario: async () => {
     const api = "https://sede.diputacionalicante.es/wp-content/themes/Desarrollo-Diputacion/webservices/wseConsultaAjax.php";
     const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
@@ -212,7 +255,28 @@ const collectors = {
   },
   bop_albacete_sumario: async () => {
     const origin = "https://bop.dipualba.es";
-    const candidates = albaceteArticles(await fetchOfficial(origin + "/"), origin);
+    const root = origin + "/servicesajax/";
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const query = async path => {
+      const response = await fetchOfficialResponse(root + path, { headers: { Accept: "application/json" } });
+      const result = await response.json();
+      if (result.codigoError || typeof result.yedata !== "string") throw new Error("Albacete no devolvió los datos del boletín");
+      return result.yedata;
+    };
+    const today = madrid.format(new Date());
+    const calendar = await query("obtenerdiaspublicacion?a=" + today);
+    const entries = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(calendar), c => c.charCodeAt(0))));
+    const editions = entries.filter(entry => /^20\d{2}-\d{2}-\d{2}$/.test(entry.start) && entry.start <= today
+      && /^\d+$/.test(entry.idbop)).sort((a,b) => b.start.localeCompare(a.start)).slice(0, 3);
+    if (!editions.length) throw new Error("El calendario de Albacete no devolvió ediciones");
+    const candidates = (await Promise.all(editions.map(async entry => {
+      const year = entry.start.slice(0, 4);
+      const rows = albaceteArticles(
+        await query(`busquedapornumbop?a=${entry.idbop}&b=${year}`), origin
+      );
+      if (rows.some(row => row.date !== entry.start)) throw new Error("La fecha del BOP de Albacete no coincide");
+      return rows;
+    }))).flat();
     const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
     const records = [];
     for (const item of candidates) {
@@ -326,27 +390,14 @@ const collectors = {
     if (editions.every(edition => edition === null)) throw new Error("No se encontraron ediciones del BOA");
     return editions.flatMap(edition => edition ?? []);
   },
-  dogc_sumario: async () => {
-    const origin = "https://portaldogc.gencat.cat";
-    const query = async (endpoint, parameters) => {
-      const response = await fetchOfficialResponse(origin + "/eadop-rest/api/dogc/" + endpoint, {
-        method: "POST", body: new URLSearchParams({ language: "es", ...parameters }),
-      });
-      const result = await response.json();
-      const edition = result.sumaris?.[0];
-      if (!edition) throw new Error("Falta la edición del DOGC");
-      return edition;
-    };
-    const latest = await query("summaryLastPublishedDOGC", {});
-    let number = latest.numDOGC;
-    const records = [];
-    for (let index = 0; index < 3 && /^\d+$/.test(number ?? ""); index++) {
-      const edition = await query("summaryDOGC", { numDOGC: number });
-      records.push(...readDogc(edition, origin, number));
-      number = edition.previousNumDOGC;
-    }
-    if (!/^\d+$/.test(latest.numDOGC ?? "")) throw new Error("Falta el número de la última edición del DOGC");
-    return records;
+  dogc_sumario: async feed => {
+    if (!Array.isArray(feed) || !feed.length || feed.length > 6) throw new Error("Faltan los sumarios del DOGC");
+    return feed.flatMap(({ number, summary }) => {
+      if (typeof number !== "string" || !/^\d+$/.test(number) || !Array.isArray(summary?.sumaris) || summary.sumaris.length !== 1) {
+        throw new Error("El DOGC no devolvió el sumario solicitado");
+      }
+      return readDogc(summary.sumaris[0], "https://portaldogc.gencat.cat", number);
+    });
   },
   bor_sumario: async () => {
     const origin = "https://web.larioja.org";
@@ -397,6 +448,7 @@ const collectors = {
     const editions = cadizEditions(await fetchOfficial("https://bopcadiz.es/boletin"), origin);
     return (await Promise.all(editions.map(async url => readCadiz(await fetchOfficial(url + (url.endsWith("/") ? "" : "/")), origin)))).flat();
   },
+  bop_sevilla_sumario: openCmsCollector("https://bopsevilla.dipusevilla.es", "BOP Sevilla"),
   bop_granada_sumario: openCmsCollector("https://bop.dipgra.es", "BOP Granada"),
   bop_huesca_sumario: openCmsCollector("https://bop.dphuesca.es", "BOP Huesca"),
   bop_barcelona_sumario: catalanCollector("https://bop.diba.cat/butlleti-del-dia", "BOPB"),
