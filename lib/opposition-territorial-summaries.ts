@@ -905,27 +905,45 @@ export function readGipuzkoa(html: string, issue: string, date: string) {
   });
 }
 
-export function salamancaDates(html: string, today: string) {
-  const list = required(html.match(/var enabledDays\s*=\s*\[([^\]]+)\]/)?.[1], "el calendario de Salamanca");
-  return [...new Set([...list.matchAll(/"(\d{2}\/\d{2}\/20\d{2})"/g)].map(match => convert(match[1])))]
-    .filter(date => date <= today).sort().slice(-5);
+const salamancaHeading = /\bN\.\s*[º°]\s*(\d+)\s*[•·]\s*\p{L}+\s*,?\s*(\d{1,2} de \w+ de 20\d{2})/iu;
+
+function salamancaEdition(page: string, expected: string) {
+  const [, issue, label] = page.match(salamancaHeading) ?? [];
+  if (!issue || spanishDate(label) !== expected) throw new Error("La fecha del BOP de Salamanca no coincide");
+  return issue;
 }
 
-export function readSalamanca(html: string, base: string, expected: string) {
-  const heading = required(html.match(/<h2>Boletín del día ([^<]+)/i)?.[1], "la fecha del BOP de Salamanca");
-  const date = convert(heading);
-  if (date !== expected) throw new Error("La fecha del BOP de Salamanca no coincide");
-  const compact = date.replaceAll("-", "");
-  const rows = [...html.matchAll(/<div style="margin-left:(?:30|40)px;margin-top:10px">\s*([^<]+)\s*(?:<br\s*\/?\s*>\s*)+\s*(<a\b[^>]+>[^<]+<\/a>)/gi)];
-  return selected(rows, ([, body, anchor]) => {
-    const title = plain(body);
-    if (!isSelection(title)) return;
-    const link = links(anchor)[0];
-    const ref = link?.href.match(/\/(BOP-SA-20\d{6}-\d+)\.pdf$/i)?.[1];
-    if (!ref || !ref.startsWith(`BOP-SA-${compact}-`)) throw new Error("El código del BOP de Salamanca no coincide");
-    const pdf = official(link.href, base);
-    return { reference: ref, date, bulletin: `BOP Salamanca ${date}`, title, organisation: null, url: pdf, pdf };
-  });
+const salamancaCve = /\bCVE:\s*(BOP-SA-(20\d{6})-\d{3,})\b/g;
+
+export function salamancaIndex(pages: string[], date: string) {
+  const issue = salamancaEdition(pages[0] ?? "", date);
+  const notices: { reference: string; label: string }[] = [];
+  const encountered = new Set();
+  for (const printedPage of pages) {
+    const page = printedPage.replace(/https:\/\/sede\.diputaciondesalamanca\.gob\.es\/BOP\/\s+BOLETÍN OFICIAL DE LA PROVINCIA DE SALAMANCA\s+D\.L\.\s*:\s*S\.?\s*\d+-\d+/gi, " ");
+    if (salamancaEdition(page, date) !== issue) throw new Error("El sumario de Salamanca mezcla ediciones");
+    let start = 0;
+    for (const match of page.matchAll(salamancaCve)) {
+      const [, reference, printedDate] = match;
+      if (printedDate !== date.replaceAll("-", "") || encountered.has(reference)) throw new Error("Código inválido en el sumario de Salamanca");
+      encountered.add(reference);
+      const label = plain(page.slice(start, match.index).replace(salamancaHeading, " "));
+      start = match.index + match[0].length;
+      const isBudget = /\bpresupuesto general\b[^.]{0,120}\bbases de ejecuci[oó]n\b/i.test(label);
+      if (!isBudget && (isSelection(label) || /(?:convocatoria|bases)[^.]{0,90}para la selecci[oó]n[^.]{0,90}plazas?|tribunal[^.]{0,70}convocatoria[^.]{0,95}plazas?|(?:bolsa|oferta) de empleo p[uú]blico/i.test(label))) {
+        notices.push({ reference, label });
+      }
+    }
+  }
+  if (!encountered.size) throw new Error("El sumario de Salamanca no contiene referencias oficiales");
+  return { issue, notices };
+}
+
+export function salamancaNotice(page: string, { reference, label }: { reference: string; label: string }, issue: string, date: string) {
+  if (salamancaEdition(page, date) !== issue || ![...page.matchAll(salamancaCve)].some(match => match[1] === reference)) {
+    throw new Error("El PDF de Salamanca no coincide con el sumario");
+  }
+  return plain(page.match(/\bSUMARIO\s+([\s\S]+?)\bTEXTO\b/)?.[1] ?? "") || label;
 }
 
 export function toledoIssues(html: string, base: string, today: string) {

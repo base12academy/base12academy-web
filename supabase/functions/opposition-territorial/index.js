@@ -3,9 +3,9 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  decodeAlmeriaWidgets, almeriaLatestWidget, almeriaIssueWidgets, readAlmeriaIssue, verifyAlmeriaEdict,
+  decodeAlmeriaWidgets, almeriaLatestWidget, almeriaIssueWidgets, readAlmeriaIssue, verifyAlmeriaEdict, salamancaIndex, salamancaNotice,
   castellonNotices, castellonReference, readProvincialEdicts, valenciaProvincialEdition, valenciaProvincialNotices, zaragozaArchiveNotices, zaragozaPdfReference,
-  readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   readAragon, readCantabria, readDogc, readMurciaOpenData, readRiojaXml, riojaCalendar, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -394,13 +394,50 @@ const collectors = {
   bop_las_palmas_sumario: canaryProvincialPdfCollector("https://www.boplaspalmas.net/nbop2/", "BOP de Las Palmas", readLasPalmas),
   bop_tenerife_sumario: canaryProvincialPdfCollector("https://www.bopsantacruzdetenerife.es/bopsc2/", "BOP de Tenerife", readTenerife),
   bop_salamanca_sumario: async () => {
-    const base = "https://sede.diputaciondesalamanca.gob.es/opencms/sede/BOP/index.jsp";
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const dates = salamancaDates(await fetchOfficial(base), today);
-    if (!dates.length) throw new Error("El calendario de Salamanca no devolvió ediciones");
-    return (await Promise.all(dates.map(async date => readSalamanca(
-      await fetchOfficial(base + "?fechaBoletin=" + date), base, date
-    )))).flat();
+    const base = "https://www.lasalina.es/documentacion/bop/";
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const dates = Array.from({ length: 7 }, (_, offset) => madrid.format(new Date(Date.now() - offset * 86_400_000)));
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const pages = async (url, firstPageOnly = false) => {
+      const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(8_000) });
+      if (response.status === 404 && !firstPageOnly) return null;
+      if (!response.ok) throw new Error("El PDF oficial de Salamanca devolvió HTTP " + response.status);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 8_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Salamanca no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        if (!firstPageOnly && document.numPages > 30) throw new Error("El sumario de Salamanca supera el tamaño esperado");
+        const text = [];
+        for (let i = 1; i <= (firstPageOnly ? 1 : document.numPages); i++) {
+          const content = await (await document.getPage(i)).getTextContent();
+          text.push(content.items.map(item => item.str ?? "").join(" "));
+        }
+        return text;
+      } finally {
+        await document.cleanup?.();
+      }
+    };
+    const editions = await Promise.all(dates.map(async date => {
+      const compact = date.replaceAll("-", "");
+      const path = base + date.slice(0, 4) + "/" + compact + "/";
+      const index = await pages(path + "BOP-SA-" + compact + "-000.pdf");
+      return index && { date, path, ...salamancaIndex(index, date) };
+    }));
+    if (editions.every(edition => edition === null)) throw new Error("El BOP de Salamanca no devolvió un sumario reciente");
+    const records = [];
+    for (const edition of editions.filter(Boolean)) {
+      const { date, path, issue, notices } = edition;
+      for (const notice of notices) {
+        const { reference } = notice;
+        const pdf = path + reference + ".pdf";
+        const [firstPage] = await pages(pdf, true);
+        const title = salamancaNotice(firstPage, notice, issue, date);
+        records.push({ reference, date, bulletin: "BOP Salamanca " + date.slice(0, 4) + "/" + issue, title, organisation: null, url: pdf, pdf });
+      }
+    }
+    return records;
   },
   bop_toledo_sumario: async () => {
     const base = "https://bop.diputoledo.es/webEbop/";
