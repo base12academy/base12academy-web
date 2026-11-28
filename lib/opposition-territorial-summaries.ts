@@ -348,19 +348,33 @@ export function readSoria(html: string, base: string) {
   });
 }
 
-export function readRioja(html: string, base: string, requestedDate: string) {
-  const header = required(html.match(/class="row div_center anuncio_header text-center">([\s\S]*?)<\/div>\s*<div class="sumario /)?.[1],"la cabecera del BOR");
-  const date = writtenDate(plain(header));
-  const edition = required(plain(header).match(/Núm\.\s*(\d+)/i)?.[1],"el número del BOR");
-  if (date !== requestedDate) throw new Error("El BOR devolvió una edición distinta de la consultada");
-  return selected([...html.matchAll(/<li class="anuncio_text">([\s\S]*?)<\/li>/gi)], ([,row]) => {
-    const [document, article] = links(row);
-    if (!document || !isSelection(document.title)) return;
-    const link = required(article?.href.replace(/\s+/g,""),"el enlace del BOR");
-    const relative = official(link,base);
-    const match = new URL(relative).searchParams.get("n")?.match(/^\d+-\d+-HTML-(\d+)-[A-Z0-9]+$/i);
-    const reference = `anu-${required(match?.[1],"la referencia de anuncio del BOR")}`;
-    return {reference,date,bulletin:`BOR ${date.slice(0,4)}/${edition}`,title:document.title,organisation:null,url:relative,pdf:null};
+export function riojaCalendar(xml: string) {
+  if (!/<aplication\b[^>]*status=['"]ok['"]/i.test(xml)) throw new Error("El BOR no devolvió el calendario");
+  return [...xml.matchAll(/<day\s+value="([^"]+)"\s+numero="(\d+)"\s*\/?\s*>/gi)]
+    .map(([, date, number]) => ({ date: convert(date), number }));
+}
+
+export function readRiojaXml(xml: string, base: string, edition: { date: string; number: string }) {
+  const header = xmlValue(xml, "cabecera");
+  const date = convert(xmlValue(header, "fecha"));
+  const number = xmlValue(header, "numero").trim();
+  if (!/<aplication\b[^>]*status=['"]ok['"]/i.test(xml) || date !== edition.date || number !== edition.number) {
+    throw new Error("La edición XML del BOR no coincide");
+  }
+  const entries = [...xml.matchAll(/<organo\b\s+denominacion=(["'])([\s\S]*?)\1>([\s\S]*?)<\/organo>/gi)]
+    .flatMap(([, , name, body]) => [...body.matchAll(/<anuncio>([\s\S]*?)<\/anuncio>/gi)]
+      .map(([, article]) => ({ article, organisation: plain(name) || null })));
+  return selected(entries, ({ article, organisation }) => {
+    const title = plain(xmlValue(article, "titulo"));
+    if (!isSelection(title) && !/\bpruebas selectivas\b|concurso de m[eé]ritos para la selecci[oó]n/i.test(title)) return;
+    const [, content, id] = article.match(/<contenido\s+tipo=['"]html['"]>\s*(\d+-\d+-HTML-(\d+)-[A-Z0-9]+)\s*<\/contenido>/i) ?? [];
+    if (!id) throw new Error("El anuncio del BOR no tiene un identificador");
+    const pdfToken = article.match(/<contenido\s+tipo=['"]pdf['"]>\s*(\d+-\d+-PDF-\d+)\s*<\/contenido>/i)?.[1];
+    if (pdfToken && !pdfToken.endsWith("-" + id)) throw new Error("La referencia del PDF del BOR no coincide");
+    const xmlPath = `/boletin/ExportarBoletinServlet?tipo=2&fecha=${date.replaceAll("-", "/")}&referencia=${content}`;
+    const pdf = pdfToken ? official(`/boletin/Bor_Boletin_visor_Servlet?referencia=${pdfToken}`, base) : null;
+    return { reference: `anu-${id}`, date, bulletin: `BOR ${date.slice(0, 4)}/${number}`, title, organisation,
+      url: pdf ?? official(xmlPath, base), pdf };
   });
 }
 

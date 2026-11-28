@@ -6,7 +6,7 @@ import {
   readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
-  murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
+  murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRiojaXml, riojaCalendar, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
 } from "../../../lib/opposition-territorial-summaries.ts";
 
 async function fetchOfficialResponse(url, options) {
@@ -600,27 +600,25 @@ const collectors = {
     });
   },
   bor_sumario: async () => {
-    const origin = "https://web.larioja.org";
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const query = async day => {
-      const value = new Date(`${day}T00:00:00Z`).toUTCString();
-      const pieces = value.match(/^(\w+), (\d+) (\w+) (\d+) /);
-      if (!pieces) throw new Error("Fecha de edición inválida");
-      const [, weekday, date, month, year] = pieces;
-      const options = { method: "POST", body: new URLSearchParams({
-        date: `${weekday} ${month} ${date} ${year} 00:00:00 GMT+0000 (Coordinated Universal Time)`,
-        numero: "", getDetalleBOR: "true",
-      }) };
-      const response = await fetchOfficialResponse(origin + "/apps/ckan-client/public/bor/getBors", options);
-      const result = await response.json();
-      if (result.status !== "success" || typeof result.data !== "object") throw new Error("El BOR no devolvió el sumario");
-      return result.data;
+    const origin = "https://ias1.larioja.org";
+    const api = origin + "/boletin/ExportarBoletinServlet?";
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const today = madrid.format(new Date());
+    const months = new Set([today.slice(0, 7), madrid.format(new Date(Date.now() - 7 * 86_400_000)).slice(0, 7)]);
+    const read = async params => {
+      const response = await fetchOfficialResponse(api + params);
+      return new TextDecoder("windows-1252").decode(await response.arrayBuffer());
     };
-    const calendar = await query(today);
-    const editions = [...new Set([...(calendar.fechas ?? []), ...(calendar.fechas_extra ?? [])])]
-      .filter(date => typeof date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(date) && date <= today).sort().slice(-3);
+    const calendars = await Promise.all([...months].map(async key => {
+      const [year, month] = key.split("-");
+      return riojaCalendar(await read(`tipo=3&mes=${Number(month)}&anio=${year}`));
+    }));
+    const editions = calendars.flat().filter(item => item.date <= today)
+      .sort((first, second) => second.date.localeCompare(first.date) || Number(second.number) - Number(first.number)).slice(0, 5);
     if (!editions.length) throw new Error("No se encontraron ediciones recientes del BOR");
-    return (await Promise.all(editions.map(async day => readRioja((day === today ? calendar : await query(day)).bor, origin, day)))).flat();
+    return (await Promise.all(editions.map(async edition => readRiojaXml(
+      await read(`tipo=1&fecha=${edition.date.replaceAll("-", "/")}&numero=${edition.number}`), origin, edition
+    )))).flat();
   },
   bop_soria_sumario: async () => {
     const origin = "https://bop.dipsoria.es";

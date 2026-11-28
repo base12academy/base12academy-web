@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
+  readHuelva, readRiojaXml, riojaCalendar, readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
 
 test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
@@ -125,4 +125,34 @@ test("Teruel separates the notice heading from subsequent body text", () => {
   assert.equal(entry.reference, "2026-3581");
   assert.equal(entry.title, title);
   assert.match(entry.pdf, /#page=2$/);
+});
+
+test("La Rioja preserves distinct issues on a common publication date", () => {
+  const calendar = `<aplication status='ok'>
+    <day value="27/11/2026" numero="230"/><day value="27/11/2026" numero="231"/>
+    </aplication>`;
+  const [first, second] = riojaCalendar(calendar);
+  assert.equal(first.date, second.date);
+  assert.notEqual(first.number, second.number);
+  const xml = `<aplication status='ok'><boletin><cabecera><fecha>27-11-2026</fecha><numero>230</numero></cabecera>
+    <organo denominacion='SERVICIO RIOJANO DE SALUD'><anuncio>
+    <titulo><![CDATA[Convocatoria de pruebas selectivas]]></titulo>
+    <contenido tipo='html'>43555466-8-HTML-581195-X</contenido>
+    <contenido tipo='pdf'>43593373-1-PDF-581195</contenido></anuncio></organo>
+    </boletin></aplication>`;
+  const [entry] = readRiojaXml(xml, "https://ias1.larioja.org", first);
+  assert.equal(entry.reference, "anu-581195");
+  assert.equal(entry.organisation, "SERVICIO RIOJANO DE SALUD");
+  assert.throws(() => readRiojaXml(xml, "https://ias1.larioja.org", second), /no coincide/);
+});
+
+test("Huelva keeps the exact verifier code beside its storage key", () => {
+  const csv = "BOPxs26226A+/B7reZ/I7dYxPg=";
+  const [entry] = readHuelva({
+    success: true, fecha_publicacion: "2026-11-24", Indice: { num_bop: "226" },
+    Anuncios: [{ titulo: "Bases de convocatoria para cubrir dos plazas", fecha_publicacion: "2026-11-24T10:10:10Z",
+      csv, documento: "Anuncio_385785_BOP-226_2026.pdf", entidad_anunciante: "Ayuntamiento" }],
+  }, "https://s2.diphuelva.es", "2026-11-24");
+  assert.match(entry.reference, /^[A-Za-z0-9_-]+$/);
+  assert.equal(decodeURIComponent(new URL(entry.url).pathname.split("/").at(-1)), csv);
 });
