@@ -486,3 +486,103 @@ export function readValencia(edition: ValencianEdition, base: string) {
     return { reference, date, bulletin: `DOGV ${number}`, title, organisation: row.organismo || null, url: pdf, pdf };
   });
 }
+
+function spanishDate(label: string) {
+  const [, day, monthName, year] = label.match(/\b(\d{1,2}) de (\w+) de (20\d{2})\b/i) ?? [];
+  const month = months.indexOf(monthName?.toLowerCase()) + 1;
+  if (!day || !month || !year) throw new Error("Falta la fecha de la edición oficial");
+  return `${year}-${String(month).padStart(2, "0")}-${day.padStart(2, "0")}`;
+}
+
+export function readAlava(html: string, base: string) {
+  const heading = plain(html.match(/id="lblTitBOTHA">([^<]+)/)?.[1] ?? "");
+  const date = spanishDate(heading);
+  const number = required(heading.match(/n[º°]\s*(\d+)/i)?.[1], "el número del BOTHA");
+  const year = date.slice(0, 4);
+  const rows = [...html.matchAll(/<span id="(grdAnuncios__ctl\d+)_lblAnuResumen">([\s\S]*?)<\/span>/g)];
+  return selected(rows, ([, id, body]) => {
+    const article = links(body).find(a => a.href.includes("_C.xml&hl="));
+    const title = article?.title ?? "";
+    if (!isSelection(title) && !/tribunal calificador[^.]{0,130}plazas? de/i.test(title)) return;
+    const pdfPath = required(html.match(new RegExp(`id="${id}_panPdf"[^>]*href="([^"]+_C\\.pdf)"`))?.[1], "el PDF del BOTHA");
+    const reference = required(pdfPath.match(new RegExp(`/${year}/${number}/${year}_${number}_0*(\\d+)_C\\.pdf$`))?.[1], "el número de anuncio del BOTHA");
+    const pdf = official(pdfPath, base);
+    return { reference: `${year}/${reference}`, date, bulletin: `BOTHA ${year}/${number}`, title,
+      organisation: null, url: official(required(article?.href, "el anuncio del BOTHA"), base), pdf };
+  });
+}
+
+export function badajozIssues(html: string, base: string) {
+  const dates = links(html).flatMap(({ href }) => {
+    const match = href.match(/^\/bop\/index\.php\?FechaSolicitada=(20\d{6})$/);
+    return match ? [match[1]] : [];
+  });
+  return [...new Set(dates)].sort().slice(-5).reverse().map(date => ({
+    url: official(`/bop/index.php?FechaSolicitada=${date}`, base),
+    date: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6)}`,
+  }));
+}
+
+export function readBadajoz(html: string, base: string, expectedDate: string) {
+  const heading = plain(html.match(/id=['"]fecha_publicacion['"]>([^<]+)/)?.[1] ?? "");
+  const date = spanishDate(heading);
+  if (date !== expectedDate) throw new Error("La fecha del BOP de Badajoz no coincide");
+  const rows = [...html.matchAll(/<article\b[^>]*>([\s\S]*?)<\/article>/gi)].flatMap(({ 1: body, index }) => {
+    const article = links(body).find(a => /^ventana_anuncio\.php\?id_anuncio=\d+&FechaSolicitada=20\d{12}$/.test(a.href));
+    if (!article) return [];
+    const reference = body.match(/title="Anuncio (\d+) \/ (20\d{2})"/i);
+    const section = html.slice(0, index).match(/<h3[^>]*class=['"]publicaciones_completas['"][^>]*>([^<]+)<\/h3>/gi)?.at(-1);
+    return [{ article, reference, section }];
+  });
+  return selected(rows, ({ article, reference, section }) => {
+    if (/plazas? de alumnado|presupuesto general/i.test(article.title)) return;
+    if (!isSelection(article.title) && !/bases[^.]{0,90}(?:convocatoria|selecci[oó]n|provisi[oó]n)[^.]{0,100}(?:plazas?|puesto[s]? de)|pruebas selectivas para/i.test(article.title)) return;
+    const year = date.slice(0, 4);
+    if (reference?.[2] !== year) throw new Error("Falta la referencia del BOP de Badajoz");
+    const number = required(plain(section ?? "").match(/n\.[º°]\s*(\d+)/i)?.[1], "el número del BOP de Badajoz");
+    return { reference: `${year}/${reference[1]}`, date, bulletin: `BOP Badajoz ${year}/${number}`, title: article.title,
+      organisation: null, url: official(article.href, base), pdf: null };
+  });
+}
+
+export function albaceteArticles(html: string, base: string) {
+  const [, number, dateText] = html.match(/Boletín\s+Número\s+(\d+)\s*\((\d{2}\/\d{2}\/20\d{2})\)/i) ?? [];
+  if (!number || !dateText) throw new Error("No se reconoció la edición del BOP de Albacete");
+  const date = convert(dateText);
+  const articles = selected([...html.matchAll(/<div class="row m-0">\s*<div class="col-12">([^<]+)<\/div>\s*<div class="col-12 text-end">([\s\S]*?)<\/div>/gi)], ([, contents, details]) => {
+    const title = plain(contents);
+    if (!isSelection(title) && !/(?:bases|convocatoria)[^.]{0,140}selecci[oó]n[^.]{0,100}plazas?|tribunal calificador[^.]{0,100}(?:primer|único) ejercicio/i.test(title)) return;
+    const document = links(details).find(a => /\/servicesajax\/descargararchivopaginaBOP\/\d+$/.test(a.href));
+    const pdf = official(required(document?.href, "el PDF del anuncio de Albacete"), base);
+    return { reference: "", title, date, bulletin: `BOP Albacete ${date.slice(0, 4)}/${number}`, organisation: null, url: pdf, pdf };
+  });
+  return articles;
+}
+
+export function zaragozaIssues(html: string, base: string) {
+  const calendar = required(html.match(/id='diasPagination'[^>]*>([\s\S]*?)<\/ul>/i)?.[1], "el calendario del BOP de Zaragoza");
+  const ids = [...new Set([...calendar.matchAll(/javascript:verboletin\((\d+)\)/gi)].map(match => match[1]))].slice(-4);
+  if (!ids.length) throw new Error("El calendario del BOP de Zaragoza no devolvió ediciones");
+  return ids.map(id => official(`portada.do?SERVICE_NAME=mostrarPortada&idBoletin=${id}`, base));
+}
+
+export function zaragozaArticles(html: string, base: string) {
+  const number = required(html.match(/name="numBop"\s+value="(\d+)"/)?.[1], "el número del BOP de Zaragoza");
+  const label = required(html.match(/name="fechaPub"\s+value="([^"]+)"/)?.[1], "la fecha del BOP de Zaragoza");
+  const date = spanishDate(label);
+  const rows = [...html.matchAll(/<a class="enlaceEdicto"[^>]*abreVentanaDetalleEdicto\('(\d+)'\)[^>]*>([\s\S]*?)<\/a>/gi)];
+  return selected(rows, ([, id, body]) => {
+    const title = plain(body);
+    if (!isSelection(title)) return;
+    const params = new URLSearchParams({ idEdicto: id, numBop: number, fechaPub: label });
+    const url = official("obtenerContenidoEdicto.do?" + params, base);
+    return { reference: "", date, title, organisation: null, bulletin: `BOP Zaragoza ${date.slice(0, 4)}/${number}`, url, pdf: null };
+  });
+}
+
+export function zaragozaReference(html: string, year: string, base: string) {
+  const path = links(html).find(link => /^\.\/UploadServlet\?ruta=Boletines\\20\d{2}\\\d+\\Edictos\\bop_\d+_20\d{2}\.pdf$/i.test(link.href))?.href;
+  const [full, number, refYear] = (path ?? "").match(/\\bop_(\d+)_(20\d{2})\.pdf$/i) ?? [];
+  if (!full || refYear !== year) throw new Error("Falta el número oficial de anuncio del BOP de Zaragoza");
+  return { reference: `${year}/${number}`, pdf: official(required(path, "el PDF del BOP de Zaragoza"), base) };
+}

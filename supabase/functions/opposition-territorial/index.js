@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -52,6 +52,65 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bop_zaragoza_sumario: async () => {
+    const base = "https://bop.dpz.es/BOPZ/";
+    const read = async url => {
+      const response = await fetchOfficialResponse(url);
+      return new TextDecoder("windows-1252").decode(await response.arrayBuffer());
+    };
+    const editions = zaragozaIssues(await read(base), base);
+    const candidates = (await Promise.all(editions.map(async url => zaragozaArticles(await read(url), base)))).flat();
+    const records = [];
+    for (let start = 0; start < candidates.length; start += 5) {
+      records.push(...await Promise.all(candidates.slice(start, start + 5).map(async item => ({
+        ...item, ...zaragozaReference(await read(item.url), item.date.slice(0, 4), base),
+      }))));
+    }
+    return records;
+  },
+  botha_sumario: async () => {
+    const url = "https://www.araba.eus/botha/Inicio/SGBO5001.aspx";
+    const index = await fetchOfficial(url);
+    const dates = [...new Set([...index.matchAll(/FechaBotha=(\d{2})\/(\d{2})\/(20\d{2})"/g)]
+      .map(([, day, month, year]) => `${year}-${month}-${day}`))].sort().slice(-5);
+    if (!dates.length) throw new Error("El calendario del BOTHA no devolvió ediciones");
+    return (await Promise.all(dates.map(async date => {
+      const issue = url + "?FechaBotha=" + date.split("-").reverse().join("/");
+      const rows = readAlava(await fetchOfficial(issue), url);
+      if (rows.some(row => row.date !== date)) throw new Error("La edición del BOTHA no coincide");
+      return rows;
+    }))).flat();
+  },
+  bop_badajoz_sumario: async () => {
+    const base = "https://www.dip-badajoz.es/bop/";
+    const editions = badajozIssues(await fetchOfficial(base), base);
+    if (!editions.length) throw new Error("El calendario del BOP de Badajoz no devolvió ediciones");
+    return (await Promise.all(editions.map(async issue => readBadajoz(await fetchOfficial(issue.url), base, issue.date)))).flat();
+  },
+  bop_albacete_sumario: async () => {
+    const origin = "https://bop.dipualba.es";
+    const candidates = albaceteArticles(await fetchOfficial(origin + "/"), origin);
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    for (const item of candidates) {
+      const response = await fetchOfficialResponse(item.pdf);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 10_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El anuncio de Albacete no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const page = await document.getPage(document.numPages);
+        const text = await page.getTextContent();
+        const reference = text.items.map(fragment => fragment.str?.trim()).filter(Boolean).at(-1);
+        if (!/^\d{1,3}\.\d{3}$/.test(reference ?? "")) throw new Error("No figura el número oficial del anuncio de Albacete");
+        records.push({ ...item, reference: item.date.slice(0, 4) + "/" + reference.replace(".", "") });
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
   bocantabria_sumario: async () => {
     const base = "https://boc.cantabria.es/boces/";
     const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
