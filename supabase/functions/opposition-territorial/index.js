@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -52,6 +52,65 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bop_palencia_sumario: async () => {
+    const base = "https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const editions = palenciaIssues(await fetchOfficial(base), base, today);
+    if (!editions.length) throw new Error("La portada del BOP de Palencia no devolvió ediciones");
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    for (const issue of editions) {
+      const bytes = new Uint8Array(await (await fetchOfficialResponse(issue.pdf)).arrayBuffer());
+      if (bytes.byteLength > 16_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Palencia no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const starts = new Map();
+        const issueDate = new Intl.DateTimeFormat("es-ES", { timeZone: "UTC", day: "numeric", month: "long", year: "numeric" })
+          .format(new Date(issue.date + "T00:00:00Z"));
+        for (let pageNumber = 1; pageNumber <= Math.min(4, document.numPages); pageNumber++) {
+          const page = await document.getPage(pageNumber);
+          const raw = (await page.getTextContent()).items.filter(item => item.transform && item.str?.trim());
+          if (pageNumber === 1) {
+            const title = raw.map(item => item.str).join(" ");
+            if (!title.includes(issueDate) || !title.includes("Núm. " + issue.number)) {
+              throw new Error("La fecha o el número del PDF de Palencia no coincide");
+            }
+          }
+          for (const link of await page.getAnnotations()) {
+            if (!link.dest || !link.rect) continue;
+            const dest = typeof link.dest === "string" ? await document.getDestination(link.dest) : link.dest;
+            const target = dest?.[0];
+            const pageIndex = typeof target === "object" && target !== null ? await document.getPageIndex(target) : target;
+            if (!Number.isInteger(pageIndex) || pageIndex < pageNumber || pageIndex >= document.numPages) continue;
+            const [left, bottom, right, top] = link.rect;
+            const text = raw.filter(item => item.transform[4] >= left - 5 && item.transform[4] <= right
+              && item.transform[5] >= bottom - 2 && item.transform[5] <= top).map(item => item.str).join(" ");
+            starts.set(pageIndex + 1, palenciaHeading(text) ?? starts.get(pageIndex + 1));
+          }
+        }
+        const ordered = [...starts].sort((left, right) => left[0] - right[0]);
+        if (!ordered.length) throw new Error("El sumario de Palencia no contiene entradas");
+        for (const [index, [start, title]] of ordered.entries()) {
+          if (!title) continue;
+          const end = index + 1 < ordered.length ? ordered[index + 1][0] - 1 : document.numPages;
+          const raw = (await (await document.getPage(end)).getTextContent()).items.filter(item => item.str?.trim());
+          const footer = raw.findIndex(item => /\bNúm\.\s*\d+/.test(item.str) && item.str.includes(issueDate));
+          const ref = footer > 1 ? raw[footer - 2] : undefined;
+          if (!ref || !/^\d{3,6}$/.test(ref.str.trim()) || ref.transform[4] < 450) {
+            throw new Error("No figura el número de inserción al final del anuncio de Palencia");
+          }
+          const url = issue.pdf + "#page=" + start;
+          records.push({ reference: issue.date.slice(0, 4) + "/" + ref.str.trim(), title, date: issue.date,
+            organisation: null, bulletin: `BOP Palencia ${issue.date.slice(0, 4)}/${issue.number}`, url, pdf: url });
+        }
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
   bop_segovia_sumario: async () => {
     const base = "https://www.dipsegovia.es/bop";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

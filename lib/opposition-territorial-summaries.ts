@@ -841,3 +841,21 @@ export function segoviaNotice(lines: string[], title: string, issue: { date: str
   return { reference, date: issue.date, bulletin: `BOP Segovia ${issue.date.slice(0, 4)}/${issue.number}`,
     title: plain(title), organisation, url, pdf: url };
 }
+
+export function palenciaIssues(html: string, base: string, today: string) {
+  const rows = links(html).flatMap(({ href }) => {
+    const [, year, month, day, number] = href.match(/^\/system\/files\/bop\/20\d{2}\/(20\d{2})(\d{2})(\d{2})-bop-(\d+)-(?:Ordinario|Extraordinario)\.pdf$/i) ?? [];
+    if (!year) return [];
+    const date = `${year}-${month}-${day}`;
+    if (date > today) return [];
+    return [{ date, number, pdf: official(href, base) }];
+  });
+  return [...new Map(rows.map(row => [row.pdf, row])).values()]
+    .sort((left, right) => right.date.localeCompare(left.date)).slice(0, 2);
+}
+
+export function palenciaHeading(raw: string) {
+  const text = plain(raw).replace(/\.{3,}[\s\S]*$/, "").trim();
+  const title = text.match(/\b(?:bases? (?:de |reguladoras)|convocatoria|lista(?:do)?|relaci[oó]n (?:definitiva|provisional)|nombramiento de tribunal|correcci[oó]n)[\s\S]+/i)?.[0];
+  if (title && (isSelection(title) || /bolsa de empleo|pruebas selectivas|tribunal calificador/i.test(title))) return title;
+}
