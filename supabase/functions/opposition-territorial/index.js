@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -52,6 +52,67 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bop_segovia_sumario: async () => {
+    const base = "https://www.dipsegovia.es/bop";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const editions = segoviaIssues(await fetchOfficial(base), base, today);
+    if (!editions.length) throw new Error("La portada del BOP de Segovia no devolvió ediciones");
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    for (const { date, url } of editions) {
+      const issue = segoviaPdf(await fetchOfficial(url), base, date);
+      const bytes = new Uint8Array(await (await fetchOfficialResponse(issue.pdf)).arrayBuffer());
+      if (bytes.byteLength > 15_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Segovia no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const headings = new Map();
+        for (let index = 1; index <= Math.min(4, document.numPages); index++) {
+          const page = await document.getPage(index);
+          const items = (await page.getTextContent()).items.filter(item => item.transform && item.str?.trim());
+          for (const annotation of await page.getAnnotations()) {
+            if (!annotation.dest || !annotation.rect) continue;
+            const dest = typeof annotation.dest === "string" ? await document.getDestination(annotation.dest) : annotation.dest;
+            const ref = dest?.[0];
+            const target = (typeof ref === "object" && ref !== null ? await document.getPageIndex(ref) : ref) + 1;
+            if (!Number.isInteger(target) || target <= index || target > document.numPages) continue;
+            const [x, y, right, top] = annotation.rect;
+            const fragments = items.filter(({ transform }) =>
+              transform[4] >= x - 6 && transform[4] <= right && transform[5] >= y - 2 && transform[5] <= top);
+            if (fragments.length) {
+              const entries = headings.get(target) ?? [];
+              entries.push(...fragments);
+              headings.set(target, entries);
+            }
+          }
+        }
+        if (!headings.size) throw new Error("El sumario del BOP de Segovia no contiene enlaces");
+        for (const [page, items] of headings) {
+          const marker = items.find(item => /^\.{3,}$/.test(item.str.trim()));
+          if (!marker) continue;
+          const parts = [...new Set(items.filter(item => item.fontName === marker.fontName
+            && !/^\d+$|^\.{3,}$/.test(item.str.trim())))].sort((first, second) =>
+            Math.abs(first.transform[5] - second.transform[5]) > 1
+              ? second.transform[5] - first.transform[5]
+              : first.transform[4] - second.transform[4]);
+          const title = parts.map((item, index) => {
+            const previous = parts[index - 1];
+            if (previous && Math.abs(previous.transform[5] - item.transform[5]) < 1
+              && Math.abs(previous.transform[4] + previous.width - item.transform[4]) < 0.2) return item.str;
+            return " " + item.str;
+          }).join("").trim();
+          if (!/selectiv|selecci|oposici|admitid|convoca/i.test(title)) continue;
+          const contents = await (await document.getPage(page)).getTextContent();
+          const notice = segoviaNotice(contents.items.map(item => item.str ?? ""), title, issue, page);
+          if (notice) records.push(notice);
+        }
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
   bop_tenerife_sumario: async () => {
     const base = "https://www.bopsantacruzdetenerife.es/bopsc2/";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

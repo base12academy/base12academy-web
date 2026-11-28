@@ -805,3 +805,39 @@ export function readTenerife(pages: string[], pdf: string, expected: string) {
       organisation: null, url: pdf, pdf };
   });
 }
+
+export function segoviaIssues(html: string, base: string, today: string) {
+  const unique = new Map(links(html).flatMap(({ href, title }) => {
+    const url = new URL(href, base);
+    if (url.origin !== new URL(base).origin || !url.pathname.endsWith("/bop")
+      || !url.searchParams.toString().includes("mvcPath=%2Fpublisher%2Fdetail.jsp")) return [];
+    const [, day, monthName, year] = title.match(/\b(\d{1,2}) de (\w+) (20\d{2})\b/i) ?? [];
+    if (!year) return [];
+    const date = spanishDate(`${day} de ${monthName} de ${year}`);
+    return date <= today ? [[url.href, date]] as const : [];
+  }));
+  return [...unique].sort((first, second) => second[1].localeCompare(first[1])).slice(0, 2)
+    .map(([url, date]) => ({ url, date }));
+}
+
+export function segoviaPdf(html: string, base: string, date: string) {
+  const [, number, label] = html.match(/class="pagesubtitle">BOP-(\d+)-(\d{2}\/\d{2}\/20\d{2})<\/span>/i) ?? [];
+  if (!number || !label || convert(label) !== date) throw new Error("La edición del BOP de Segovia no coincide");
+  const content = required(html.match(/class="template template-bop">([\s\S]*?)<div class="text">/)?.[1], "el bloque del BOP de Segovia");
+  const entry = links(content).find(link => /^\/documents\/\d+\/[a-f\d-]{36}$/i.test(link.href));
+  return { date, number, pdf: official(required(entry?.href, "el PDF oficial de Segovia"), base) };
+}
+
+export function segoviaNotice(lines: string[], title: string, issue: { date: string; number: string; pdf: string }, page: number) {
+  if (!isSelection(title) && !/tribunal de selecci[oó]n|lista (?:provisional|definitiva) de aspirantes/i.test(title)) return;
+  const index = lines.findIndex(text => /^RE-\d+$/.test(text.trim()));
+  if (index < 0 || spanishDate(lines.slice(0, index).join(" ")) !== issue.date ||
+      !lines.slice(0, index).some(line => line.trim() === `Núm. ${issue.number}`)) {
+    throw new Error("No figura la referencia del anuncio en la edición de Segovia");
+  }
+  const reference = lines[index].trim();
+  const organisation = lines.slice(index + 1).find(line => line.trim())?.trim() || null;
+  const url = issue.pdf + "#page=" + page;
+  return { reference, date: issue.date, bulletin: `BOP Segovia ${issue.date.slice(0, 4)}/${issue.number}`,
+    title: plain(title), organisation, url, pdf: url };
+}
