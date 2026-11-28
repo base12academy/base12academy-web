@@ -688,6 +688,57 @@ export function albaceteArticles(html: string, base: string) {
   return articles;
 }
 
+export function decodeAlmeriaWidgets(body: string) {
+  return body.replace(/\\x([a-f\d]{2})/gi, (_match, hex) => String.fromCharCode(Number.parseInt(hex, 16)))
+    .replace(/\\(['/])/g, "$1");
+}
+
+export function almeriaLatestWidget(body: string) {
+  const match = body.match(/\['zul\.wgt\.Label','([\w]+)',\{id:'labelUltimoBoletin',\$onClick:true,[^{}]*?tooltiptext:'([^']+)'/);
+  if (!match) throw new Error("La consulta pública del BOP de Almería no identifica el último boletín");
+  return { id: match[1], date: spanishDate(match[2]) };
+}
+
+export function almeriaIssueWidgets(body: string) {
+  const widget = body.match(/\['zul\.sel\.Listbox','([\w]+)',\{[^{}]*?_totalSize:(\d+),_offset:0,/);
+  if (!widget) throw new Error("El BOP de Almería no devolvió el listado de edictos");
+  const rows = [...body.matchAll(/\['zul\.sel\.Listitem','([\w]+)',\{([^{}]*)\},\{\},\[([\s\S]*?)(?=\['zul\.sel\.Listitem'|$)/g)];
+  if (!Number(widget[2]) || rows.length !== Number(widget[2])) throw new Error("El BOP de Almería devolvió una edición incompleta");
+  return rows;
+}
+
+export function readAlmeriaIssue(rows: RegExpMatchArray[], expected: string, base: string) {
+  const records = [];
+  let issue: string | undefined;
+  for (const [, , attributes, row] of rows) {
+    if (!/(?:^|,)_loaded:true(?:,|$)/.test(attributes)) throw new Error("Faltan edictos en el BOP de Almería");
+    const shownIssue = row.match(/\bvalue:'(20\d{2}\/\d+)'/)?.[1];
+    const shownDate = row.match(/\bvalue:'(\d{2}\/\d{2}\/20\d{2})'/)?.[1];
+    const reference = row.match(/\bvalue:'(\d+-20\d{2})'/)?.[1];
+    const title = plain(row.match(/<span class='resumen'>([\s\S]*?)<\/span>/i)?.[1] ?? "");
+    if (!shownIssue || !shownDate || !reference || !title || convert(shownDate) !== expected
+      || (issue && shownIssue !== issue)) throw new Error("Un edicto no corresponde a la edición del BOP de Almería");
+    issue = shownIssue;
+    if (!isSelection(title) && !/\btribunal calificador\b|\blistado[^.]{0,90}\badmitid|\boferta de empleo p[uú]blico\b/i.test(title)) continue;
+    const [number, year] = reference.split("-");
+    const pdf = official(`/bop/services/manager/edicto/${year}/${number}/anuncio.pdf`, base);
+    const organisation = plain(row.match(/<span class='linea1'>([\s\S]*?)<\/span>/i)?.[1] ?? "") || null;
+    records.push({ reference, date: expected, bulletin: `BOP Almería ${shownIssue}`, title, organisation, url: pdf, pdf });
+  }
+  return records;
+}
+
+export function verifyAlmeriaEdict(firstPage: string, reference: string, date: string, bulletin: string) {
+  const [number, year] = reference.split("-");
+  const issue = bulletin.split("/").at(-1);
+  const [, printedIssue, printedDate, printedNumber, printedYear] = firstPage.match(
+    /B\.O\.P\. de Almería\s*-\s*Número\s+(\d+)\s+([^_]{1,90}?)\s+Pág\.\s*\d+\s+_+[\s\S]{0,100}?\b(\d+)\s*\/\s*(\d{2})\b/i,
+  ) ?? [];
+  if (!/^\d+$/.test(number) || !/^20\d{2}$/.test(year) || !/^\d+$/.test(issue ?? "")
+    || printedIssue !== issue || printedNumber !== number || printedYear !== year.slice(-2)
+    || spanishDate(printedDate) !== date) throw new Error("El PDF de Almería no identifica el edicto " + reference);
+}
+
 export function zaragozaArchiveNotices(xml: string, base: string, from: string, to: string) {
   const documents = [...xml.matchAll(/<registro>([\s\S]*?)<\/registro>/g)];
   if (!/<\/documento>\s*$/i.test(xml) || !documents.length || documents.length >= 400) {

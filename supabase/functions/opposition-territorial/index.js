@@ -3,6 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
+  decodeAlmeriaWidgets, almeriaLatestWidget, almeriaIssueWidgets, readAlmeriaIssue, verifyAlmeriaEdict,
   castellonNotices, castellonReference, readProvincialEdicts, valenciaProvincialEdition, valenciaProvincialNotices, zaragozaArchiveNotices, zaragozaPdfReference,
   readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
@@ -82,6 +83,50 @@ function canaryProvincialPdfCollector(base, label, read) {
 }
 
 const collectors = {
+  bop_almeria_sumario: async () => {
+    const origin = "https://app.dipalme.org";
+    const publicPage = origin + "/bop/publico.zul";
+    const startUrl = origin + "/bop/publicoValidar.zul?" + new URLSearchParams({ protocolo: "https", urlInicial: publicPage });
+    const page = decodeAlmeriaWidgets(await fetchOfficial(startUrl));
+    const desktop = page.match(/\bdt:'([\w]+)'/)?.[1];
+    const session = page.match(/\buu:'\/bop\/zkau;jsessionid=([A-F0-9]+)'/)?.[1];
+    const echo = page.match(/\[\{\$u:'([\w]+)'\},"onAfterComposeNinguna"\]/)?.[1];
+    if (!desktop || !session || !echo || /captcha/i.test(page)) throw new Error("La sede del BOP de Almería no devolvió una sesión pública válida");
+    const action = async (sequence, widget, command, data) => {
+      const form = new URLSearchParams({ dtid: desktop, cmd_0: command, uuid_0: widget, data_0: JSON.stringify(data) });
+      if (command === "echo") form.set("opt_0", "i");
+      const response = await fetchOfficialResponse(origin + "/bop/zkau", {
+        method: "POST", redirect: "error", signal: AbortSignal.timeout(15_000), body: form,
+        headers: { "ZK-SID": String(sequence), Cookie: "JSESSIONID=" + session, Referer: publicPage, Origin: origin },
+      });
+      const body = await response.text();
+      if (response.headers.get("ZK-Error") || !body.trimStart().startsWith('{"rs":')) {
+        throw new Error("El BOP de Almería rechazó la consulta pública");
+      }
+      return decodeAlmeriaWidgets(body);
+    };
+    const latest = almeriaLatestWidget(await action(1, echo, "echo", { "": ["onAfterComposeNinguna"] }));
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const first = new Date(Date.parse(today + "T00:00:00Z") - 9 * 86_400_000).toISOString().slice(0, 10);
+    if (latest.date < first || latest.date > today) throw new Error("El BOP de Almería no ofrece una edición reciente");
+    const edition = almeriaIssueWidgets(await action(2, latest.id, "onClick", {}));
+    const records = readAlmeriaIssue(edition, latest.date, origin);
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    for (const record of records) {
+      const bytes = new Uint8Array(await (await fetchOfficialResponse(record.pdf)).arrayBuffer());
+      if (bytes.byteLength > 16_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Almería no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const content = await (await document.getPage(1)).getTextContent();
+        verifyAlmeriaEdict(content.items.map(item => item.str ?? "").join(" "), record.reference, record.date, record.bulletin);
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
   bop_castellon_sumario: async () => {
     const origin = "https://bop.dipcas.es";
     const rows = castellonNotices(await fetchOfficial(origin + "/PortalBOP/"), origin);
