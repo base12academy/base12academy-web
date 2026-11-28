@@ -105,6 +105,9 @@ export function formatOfficialDate(value: string | null) {
 }
 
 export function applicationStatus(call: OppositionCall) {
+  if (call.status === "anulada") return { label: "Convocatoria anulada", tone: "closed" as const };
+  if (call.status === "cerrada") return { label: "Inscripción cerrada", tone: "closed" as const };
+
   if (!call.application_start || !call.application_end) {
     return {
       label: "Plazo no indicado",
