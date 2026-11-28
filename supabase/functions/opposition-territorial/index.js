@@ -536,38 +536,27 @@ const collectors = {
     if (!editions.length) throw new Error("El calendario del BOP de Badajoz no devolvió ediciones");
     return (await Promise.all(editions.map(async issue => readBadajoz(await fetchOfficial(issue.url), base, issue.date)))).flat();
   },
-  bop_albacete_sumario: async () => {
+  bop_albacete_sumario: async feed => {
     const origin = "https://bop.dipualba.es";
-    const root = origin + "/servicesajax/";
-    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
-    const query = async path => {
-      const response = await fetchOfficialResponse(root + path, { headers: { Accept: "application/json" } });
-      const result = await response.json();
-      if (result.codigoError || typeof result.yedata !== "string") throw new Error("Albacete no devolvió los datos del boletín");
-      return result.yedata;
-    };
-    const today = madrid.format(new Date());
-    const calendar = await query("obtenerdiaspublicacion?a=" + today);
-    const entries = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(calendar), c => c.charCodeAt(0))));
-    const editions = entries.filter(entry => /^20\d{2}-\d{2}-\d{2}$/.test(entry.start) && entry.start <= today
-      && /^\d+$/.test(entry.idbop)).sort((a,b) => b.start.localeCompare(a.start)).slice(0, 3);
-    if (!editions.length) throw new Error("El calendario de Albacete no devolvió ediciones");
-    const candidates = (await Promise.all(editions.map(async entry => {
-      const year = entry.start.slice(0, 4);
-      const rows = albaceteArticles(
-        await query(`busquedapornumbop?a=${entry.idbop}&b=${year}`), origin
-      );
-      if (rows.some(row => row.date !== entry.start)) throw new Error("La fecha del BOP de Albacete no coincide");
+    if (!Array.isArray(feed) || !feed.length || feed.length > 3) throw new Error("Faltan los sumarios oficiales de Albacete");
+    const candidates = feed.flatMap(({ date, html }) => {
+      if (!/^20\d{2}-\d{2}-\d{2}$/.test(date) || typeof html !== "string" || html.length > 150_000) {
+        throw new Error("El BOP de Albacete no devolvió un sumario válido");
+      }
+      const rows = albaceteArticles(html, origin);
+      if (rows.some(row => row.date !== date)) throw new Error("La fecha del BOP de Albacete no coincide");
       return rows;
-    }))).flat();
+    });
     const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
     const records = [];
     for (const item of candidates) {
-      const response = await fetchOfficialResponse(item.pdf);
-      const bytes = new Uint8Array(await response.arrayBuffer());
-      if (bytes.byteLength > 10_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
-        throw new Error("El anuncio de Albacete no devolvió un PDF válido");
+      const archiveId = Number(new URL(item.pdf).pathname.split("/").at(-1));
+      if (!Number.isSafeInteger(archiveId) || archiveId < 1 || archiveId > 2147483647) {
+        throw new Error("El sumario de Albacete no identifica el PDF oficial del anuncio");
       }
+      const request = () => rpc("opposition_albacete_official_pdf", { archive_id: archiveId });
+      const encoded = await request().catch(request);
+      const bytes = Uint8Array.from(atob(encoded), character => character.charCodeAt(0));
       const document = await getDocumentProxy(bytes, { isEvalSupported: false });
       try {
         const page = await document.getPage(document.numPages);
