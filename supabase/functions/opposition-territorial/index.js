@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -11,7 +11,7 @@ import {
 
 async function fetchOfficialResponse(url, options) {
   const response = await fetch(url, { headers: { "Accept-Encoding": "identity" }, signal: AbortSignal.timeout(12_000), ...options });
-  if (!response.ok) throw new Error(`HTTP ${response.status} en la fuente oficial`);
+  if (!response.ok) throw new Error(`HTTP ${response.status} en ${new URL(url).hostname}${new URL(url).pathname}`);
   if (new URL(response.url).hostname !== new URL(url).hostname) {
     throw new Error("La sede oficial redirigió a otro dominio");
   }
@@ -52,6 +52,103 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bop_caceres_sumario: async () => {
+    const base = "https://bop.dip-caceres.es/bop/";
+    const query = async path => JSON.parse(await fetchOfficial(base + "services/" + path)).data;
+    const latest = await query("boletines/ultimoBop");
+    if (!Number.isInteger(latest?.idBoletin)) throw new Error("Falta la edición del BOP de Cáceres");
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const months = new Set([0, 6].map(offset => madrid.format(new Date(Date.now() - offset * 86_400_000)).slice(0, 7)));
+    const calendars = await Promise.all([...months].map(async cell => {
+      const [year, month] = cell.split("-");
+      const entries = await query(`boletines/bopMesAntSig?mes=${Number(month)}&anio=${year}`);
+      if (!Array.isArray(entries)) throw new Error("El BOP de Cáceres no devolvió el calendario");
+      return entries.filter(row => Number.isInteger(row.idBoletin) && row.idBoletin <= latest.idBoletin && Number.isInteger(row.diaBop))
+        .map(row => ({ id: row.idBoletin, date: `${cell}-${String(row.diaBop).padStart(2, "0")}` }));
+    }));
+    const editions = calendars.flat().sort((left, right) => right.id - left.id).slice(0, 5);
+    if (!editions.length) throw new Error("El calendario del BOP de Cáceres no devolvió ediciones");
+    return (await Promise.all(editions.map(async ({ id, date }) => readCaceres(
+      await query(`anuncios/anunciosAnunciantes?idBoletin=${id}`), base, date
+    )))).flat();
+  },
+  bop_ourense_sumario: async () => {
+    const base = "https://bop.depourense.es";
+    const api = base + "/portalapi/api/boletin/";
+    const latest = (await fetchOfficial(api + "ultimaFecha")).trim();
+    if (!/^20\d{6}$/.test(latest)) throw new Error("El BOP de Ourense no devolvió la última fecha");
+    const calendar = JSON.parse(await fetchOfficial(api + "listado?fecha=" + latest.slice(0, 6)));
+    if (!Array.isArray(calendar) || !calendar.includes(latest)) throw new Error("El BOP de Ourense no devolvió el calendario");
+    const editions = [...new Set(calendar)].filter(date => /^20\d{6}$/.test(date) && date <= latest).sort().slice(-5);
+    const candidates = (await Promise.all(editions.map(async date => ourenseArticles(
+      JSON.parse(await fetchOfficial(api + "getFecha/" + date)), base, date
+    )))).flat();
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    for (const item of candidates) {
+      const response = await fetchOfficialResponse(item.pdf);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 12_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Ourense no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const page = await document.getPage(1);
+        const body = (await page.getTextContent()).items.map(part => part.str ?? "").join(" ");
+        const reference = body.match(/CSV:\s*([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})/i)?.[1];
+        if (!reference) throw new Error("No figura el CSV en el anuncio del BOP de Ourense");
+        records.push({ ...item, reference });
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
+  bop_leon_sumario: async () => {
+    const origin = "https://bop.dipuleon.es";
+    const index = origin + "/publica/consulta-de-bops/";
+    const edition = leonSummary(await fetchOfficial(openCmsLatest(await fetchOfficial(index), origin)), origin);
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const openPdf = async url => {
+      const response = await fetchOfficialResponse(url);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 12_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de León no devolvió un PDF válido");
+      }
+      return await getDocumentProxy(bytes, { isEvalSupported: false });
+    };
+    const summary = await openPdf(edition.url);
+    const urls = new Set();
+    try {
+      for (let pageNumber = 1; pageNumber <= summary.numPages; pageNumber++) {
+        const page = await summary.getPage(pageNumber);
+        for (const annotation of await page.getAnnotations()) {
+          if (!annotation.url) continue;
+          const url = leonCandidate(annotation.url, origin);
+          if (url) urls.add(url);
+        }
+      }
+    } finally {
+      await summary.cleanup?.();
+    }
+    const records = [];
+    for (const url of urls) {
+      const row = leonArticle(await fetchOfficial(url), url, edition);
+      const article = await openPdf(row.pdf);
+      try {
+        const page = await article.getPage(1);
+        const body = (await page.getTextContent()).items.map(item => item.str ?? "").join(" ");
+        const reference = body.match(/CVE del anuncio:\s*(BOP-LE-20\d{2}-\d+)/i)?.[1];
+        if (!reference?.startsWith(`BOP-LE-${row.date.slice(0, 4)}-${edition.number}`)) {
+          throw new Error("Falta el CVE del anuncio del BOP de León");
+        }
+        records.push({ ...row, reference });
+      } finally {
+        await article.cleanup?.();
+      }
+    }
+    return records;
+  },
   bop_zaragoza_sumario: async () => {
     const base = "https://bop.dpz.es/BOPZ/";
     const read = async url => {
@@ -71,7 +168,7 @@ const collectors = {
   botha_sumario: async () => {
     const url = "https://www.araba.eus/botha/Inicio/SGBO5001.aspx";
     const index = await fetchOfficial(url);
-    const dates = [...new Set([...index.matchAll(/FechaBotha=(\d{2})\/(\d{2})\/(20\d{2})"/g)]
+    const dates = [...new Set([...index.matchAll(/FechaBotha=(\d{2})\/(\d{2})\/(20\d{2})[\x27"]/g)]
       .map(([, day, month, year]) => `${year}-${month}-${day}`))].sort().slice(-5);
     if (!dates.length) throw new Error("El calendario del BOTHA no devolvió ediciones");
     return (await Promise.all(dates.map(async date => {

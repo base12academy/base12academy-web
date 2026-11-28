@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  catalanPages, openCmsLatest, readAsturias, readCatalanBop, readOpenCmsIssue,
+  catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
 
 test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
@@ -43,4 +43,31 @@ test("reads Catalan notices using the published register and restricts paginatio
   assert.equal(notice.reference, "202610185346");
   assert.deepEqual(catalanPages('<a href="/butlleti-del-dia/3">3</a><a href="https://unrelated.example/butlleti-del-dia/4">4</a>', base),
     [base + "/2", base + "/3"]);
+});
+
+test("Badajoz uses the published notice number and excludes budget announcements", () => {
+  const html = `
+    <h1 id='fecha_publicacion'>Día 26 de noviembre de 2026</h1>
+    <h3 class='publicaciones_completas'>Boletín ordinario n.º&nbsp;227</h3>
+    <article><a href="ventana_anuncio.php?id_anuncio=165425&amp;FechaSolicitada=20261126000000"
+      title="Anuncio 4687 / 2026">Bases de la convocatoria de tres plazas de Administrativo/a por el sistema de concurso-oposición</a></article>
+    <article><a href="ventana_anuncio.php?id_anuncio=165426&amp;FechaSolicitada=20261126000000"
+      title="Anuncio 4688 / 2026">Aprobación definitiva del presupuesto general, bases de ejecución y plantilla de personal</a></article>
+  `;
+  const entries = readBadajoz(html, "https://www.dip-badajoz.es/bop/", "2026-11-26");
+  assert.deepEqual(entries.map(entry => entry.reference), ["2026/4687"]);
+  assert.throws(() => readBadajoz(html, "https://www.dip-badajoz.es/bop/", "2026-11-27"), /fecha/);
+});
+
+test("Cáceres validates the notice CSV and Madrid publication date", () => {
+  const base = "https://bop.dip-caceres.es/bop/";
+  const row = {
+    csv: "BOP-2026-5556", numBop: 228, fechaPublicacion: Date.parse("2026-11-26T23:00:00.000Z"),
+    tituloAnuncio: "BOP-2026-5556 Convocatoria para cubrir la plaza por concurso-oposición",
+    nombreEntidad: "Ayuntamiento", urlPdf: "services/anuncios/contenidoPdfIdAnuncio?csv=BOP-2026-5556",
+  };
+  const [notice] = readCaceres([row], base, "2026-11-27");
+  assert.equal(notice.reference, row.csv);
+  assert.equal(notice.organisation, row.nombreEntidad);
+  assert.throws(() => readCaceres([{ ...row, urlPdf: row.urlPdf.replace("5556", "5557") }], base, "2026-11-27"), /CSV/);
 });

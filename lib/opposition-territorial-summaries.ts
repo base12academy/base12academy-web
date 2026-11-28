@@ -573,7 +573,7 @@ export function zaragozaArticles(html: string, base: string) {
   const rows = [...html.matchAll(/<a class="enlaceEdicto"[^>]*abreVentanaDetalleEdicto\('(\d+)'\)[^>]*>([\s\S]*?)<\/a>/gi)];
   return selected(rows, ([, id, body]) => {
     const title = plain(body);
-    if (!isSelection(title)) return;
+    if (!isSelection(title) && !/sistema selectivo de oposici[oó]n|pruebas selectivas para/i.test(title)) return;
     const params = new URLSearchParams({ idEdicto: id, numBop: number, fechaPub: label });
     const url = official("obtenerContenidoEdicto.do?" + params, base);
     return { reference: "", date, title, organisation: null, bulletin: `BOP Zaragoza ${date.slice(0, 4)}/${number}`, url, pdf: null };
@@ -585,4 +585,80 @@ export function zaragozaReference(html: string, year: string, base: string) {
   const [full, number, refYear] = (path ?? "").match(/\\bop_(\d+)_(20\d{2})\.pdf$/i) ?? [];
   if (!full || refYear !== year) throw new Error("Falta el número oficial de anuncio del BOP de Zaragoza");
   return { reference: `${year}/${number}`, pdf: official(required(path, "el PDF del BOP de Zaragoza"), base) };
+}
+
+export function leonSummary(html: string, base: string) {
+  const href = links(html).find(a => a.href.startsWith("/export/sites/bop/.galleries/DOCUMENTOS-Sumarios-en-PDF/"))?.href;
+  const [, number, dateText] = html.match(/<h1>\s*<strong>BOP núm\.\s*(\d+)<\/strong>\s*del\s*(\d{2}\/\d{2}\/20\d{2})/i) ?? [];
+  if (!number || !dateText || !href) throw new Error("No se reconoció la edición del BOP de León");
+  return { number, date: convert(dateText), url: official(href, base) };
+}
+
+export function leonCandidate(raw: string, base: string) {
+  const url = new URL(raw);
+  if (url.origin !== base || !url.pathname.startsWith("/publica/buscador-anuncios/anuncio/") || url.username || url.password) return;
+  const slug = url.pathname.split("/").filter(Boolean).at(-1);
+  const title = (slug ?? "").replaceAll("-", " ");
+  if (!isSelection(title) && !/pruebas selectivas|bases[^.]{0,140}(?:seleccion|provision)[^.]{0,80}plazas?/i.test(title)) return;
+  return url.href;
+}
+
+export function leonArticle(html: string, url: string, edition: { date: string; number: string }) {
+  const title = required(plain(html.match(/<h1 class="titulo_detalle">([^<]+)/)?.[1] ?? ""), "el título del BOP de León");
+  const heading = required(html.match(/Fecha de publicación<\/span>\s*([^<]+)/)?.[1], "la fecha del anuncio de León");
+  if (convert(heading) !== edition.date) throw new Error("La fecha del anuncio de León no coincide con el sumario");
+  const organisation = plain(html.match(/class="filtro subseccion">[\s\S]*?<div class="campo">([^<]+)</)?.[1] ?? "") || null;
+  const path = links(html).find(a => a.href.startsWith("/export/sites/bop/.galleries/Documentos-Anuncios-en-PDF/"))?.href;
+  const pdf = official(required(path, "el PDF del anuncio de León"), url);
+  return { reference: "", date: edition.date, bulletin: `BOP León ${edition.date.slice(0, 4)}/${edition.number}`, title, organisation, url, pdf };
+}
+
+interface CaceresEntry {
+  csv: string;
+  fechaPublicacion: number;
+  numBop: number;
+  tituloAnuncio: string;
+  nombreEntidad: string;
+  urlPdf: string;
+}
+
+export function readCaceres(entries: CaceresEntry[], base: string, date: string) {
+  if (!Array.isArray(entries)) throw new Error("El BOP de Cáceres no devolvió anuncios");
+  const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+  return selected(entries, row => {
+    const title = plain(row.tituloAnuncio).replace(/^BOP-20\d{2}-\d+\s+/i, "");
+    if (!isSelection(title) && !/\b(?:bases (?:de )?selecci[oó]n|bolsa de trabajo|sistema oposici[oó]n)\b/i.test(title)) return;
+    if (!/^BOP-20\d{2}-\d+$/.test(row.csv) || !Number.isInteger(row.numBop) || madrid.format(row.fechaPublicacion) !== date) {
+      throw new Error("El CSV o la fecha del BOP de Cáceres no coincide con la edición");
+    }
+    const pdf = official(row.urlPdf, base);
+    if (new URL(pdf).searchParams.get("csv") !== row.csv) throw new Error("El enlace de Cáceres no coincide con el CSV");
+    return { reference: row.csv, date, bulletin: `BOP Cáceres ${date.slice(0, 4)}/${row.numBop}`, title,
+      organisation: row.nombreEntidad || null, url: pdf, pdf };
+  });
+}
+
+interface OurenseEdition {
+  boletin: { numeroBop: number; fechaPublicacion: string; edictos: { id: number; sumarioCas: string; sumarioGal: string }[] };
+  edictos: { id: number; procedente?: { nombre: string } }[];
+}
+
+export function ourenseArticles(editions: OurenseEdition[], base: string, requestedDate: string) {
+  if (!Array.isArray(editions) || !editions.length) throw new Error("El BOP de Ourense no devolvió la edición");
+  const date = requestedDate.match(/^(20\d{2})(\d{2})(\d{2})$/)?.slice(1).join("-");
+  if (!date) throw new Error("Fecha de edición inválida de Ourense");
+  return editions.flatMap(({ boletin, edictos }) => {
+    if (boletin.fechaPublicacion !== requestedDate || !Number.isInteger(boletin.numeroBop)) {
+      throw new Error("La fecha del BOP de Ourense no coincide con la edición");
+    }
+    const issuers = new Map(edictos.map(row => [row.id, row.procedente?.nombre]));
+    return selected(boletin.edictos, row => {
+      const title = plain(row.sumarioCas || row.sumarioGal || "");
+      if (!isSelection(title) && !/constituci[oó]n[^.]{0,70}bolsa de trabajo|baremaci[oó]n[^.]{0,100}aspirantes/i.test(title)) return;
+      if (!Number.isInteger(row.id)) throw new Error("Falta el enlace del anuncio de Ourense");
+      const pdf = official(`/portalapi/api/edicto/descargar/pdf/${row.id}/idioma/es`, base);
+      return { reference: "", date, bulletin: `BOP Ourense ${date.slice(0, 4)}/${boletin.numeroBop}`,
+        title, organisation: issuers.get(row.id) || null, url: pdf, pdf };
+    });
+  });
 }
