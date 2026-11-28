@@ -302,3 +302,64 @@ export function readCadiz(html: string, base: string) {
     return {reference,date:`${year}-${month}-${day}`,bulletin:`BOP Cádiz ${year}/${edition}`,title:row.title.replace(/^\d[\d.]+\s*\.-\s*/,""),organisation:null,url,pdf:url};
   });
 }
+
+export function zamoraEditions(html: string, base: string) {
+  const editions = [...new Set(links(html).map(x => x.href)
+    .filter(path => /^\/opencms\/servicios\/BOP\/indice-bop\/[a-f0-9-]{36}\/$/.test(path)))].slice(0,5);
+  if (!editions.length) throw new Error("No se reconoció el índice del BOP de Zamora");
+  return editions.map(path => official(path,base));
+}
+
+export function readZamora(html: string, base: string) {
+  const number = required(html.match(/<title>[^<]*\bBOP\s+(\d+)<\/title>/i)?.[1],"el número del BOP de Zamora");
+  const date = writtenDate(required(html.match(/<div class="info date"><div>([^<]+)/)?.[1],"la fecha de la edición"));
+  return selected(html.split('<div id="anuncio"').slice(1), row => {
+    const title = plain(row.match(/<div class="body default"><div class="text">([\s\S]*?)<\/div>/)?.[1] ?? "");
+    if (!isSelection(title)) return;
+    const reference = required(plain(row).match(/Nº de referencia:\s*(20\d{7})/)?.[1],"el número de referencia");
+    const pdfLink = links(row).find(x => x.href.endsWith("/"+reference+".pdf"));
+    const pdf = official(required(pdfLink?.href,"el PDF del BOP de Zamora"),base);
+    const organisation = plain(row.match(/Procedencia:\s*([^<]*)/)?.[1] ?? "") || null;
+    return {reference,date,bulletin:`BOP Zamora ${date.slice(0,4)}/${number}`,title,organisation,url:pdf,pdf};
+  });
+}
+
+export function soriaEditions(html: string, base: string) {
+  const editions = [...new Set(links(html).map(x => x.href)
+    .filter(path => /^\/index\.php\/mod\.boloficial\/mem\.detalle\/id\.\d+\/relcategoria\.210(?:\/relmenu\.149)?$/.test(path)))].slice(0,5);
+  if (!editions.length) throw new Error("No se reconoció el índice del BOP de Soria");
+  return editions.map(path => official(path,base));
+}
+
+export function readSoria(html: string, base: string) {
+  const heading = required(plain(html.match(/<h2 class="titl">([\s\S]*?)<\/h2>/)?.[1] ?? "").match(/^BOP [^<]+/)?.[0],"el número del BOP de Soria");
+  const date = writtenDate(heading);
+  const noticeList = required(html.split("<h3>Sumario</h3>")[1],"el sumario del BOP de Soria");
+  return selected([...noticeList.matchAll(/<li\b[^>]*>([\s\S]*?)<\/li>/gi)], ([, row]) => {
+    const headlines = [...row.matchAll(/<p class="fec-f1">([\s\S]*?)<\/p>/gi)];
+    const title = plain(headlines.at(-1)?.[1] ?? "").replace(/^[-–]\s*/,"");
+    if (!isSelection(title) && !/\bbases\b.*\bconvocatoria\b.*\bplaza\b/i.test(title)) return;
+    const link = links(row).find(x => /\/fichero\.documentos_\d+_[a-f0-9]+%232E%23pdf$/i.test(x.href));
+    if (!link) return;
+    const code = required(link.href.match(/fichero\.documentos_(\d+)_/)?.[1],"el número de anuncio");
+    const reference = `${date.slice(0,4)}/${code}`;
+    const pdf = official(link.href.replace(/^http:/,"https:"),base);
+    return {reference,date,bulletin:heading,title,organisation:null,url:pdf,pdf};
+  });
+}
+
+export function readRioja(html: string, base: string, requestedDate: string) {
+  const header = required(html.match(/class="row div_center anuncio_header text-center">([\s\S]*?)<\/div>\s*<div class="sumario /)?.[1],"la cabecera del BOR");
+  const date = writtenDate(plain(header));
+  const edition = required(plain(header).match(/Núm\.\s*(\d+)/i)?.[1],"el número del BOR");
+  if (date !== requestedDate) throw new Error("El BOR devolvió una edición distinta de la consultada");
+  return selected([...html.matchAll(/<li class="anuncio_text">([\s\S]*?)<\/li>/gi)], ([,row]) => {
+    const [document, article] = links(row);
+    if (!document || !isSelection(document.title)) return;
+    const link = required(article?.href.replace(/\s+/g,""),"el enlace del BOR");
+    const relative = official(link,base);
+    const match = new URL(relative).searchParams.get("n")?.match(/^\d+-\d+-HTML-(\d+)-[A-Z0-9]+$/i);
+    const reference = `anu-${required(match?.[1],"la referencia de anuncio del BOR")}`;
+    return {reference,date,bulletin:`BOR ${date.slice(0,4)}/${edition}`,title:document.title,organisation:null,url:relative,pdf:null};
+  });
+}

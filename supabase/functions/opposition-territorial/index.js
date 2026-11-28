@@ -6,10 +6,11 @@ import {
   boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
+  readRioja, readSoria, readZamora, soriaEditions, zamoraEditions,
 } from "../../../lib/opposition-territorial-summaries.ts";
 
-async function fetchOfficialResponse(url) {
-  const response = await fetch(url, { headers: { "Accept-Encoding": "identity" }, signal: AbortSignal.timeout(12_000) });
+async function fetchOfficialResponse(url, options) {
+  const response = await fetch(url, { headers: { "Accept-Encoding": "identity" }, signal: AbortSignal.timeout(12_000), ...options });
   if (!response.ok) throw new Error(`HTTP ${response.status} en la fuente oficial`);
   if (new URL(response.url).hostname !== new URL(url).hostname) {
     throw new Error("La sede oficial redirigió a otro dominio");
@@ -51,6 +52,39 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bor_sumario: async () => {
+    const origin = "https://web.larioja.org";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const query = async day => {
+      const value = new Date(`${day}T00:00:00Z`).toUTCString();
+      const pieces = value.match(/^(\w+), (\d+) (\w+) (\d+) /);
+      if (!pieces) throw new Error("Fecha de edición inválida");
+      const [, weekday, date, month, year] = pieces;
+      const options = { method: "POST", body: new URLSearchParams({
+        date: `${weekday} ${month} ${date} ${year} 00:00:00 GMT+0000 (Coordinated Universal Time)`,
+        numero: "", getDetalleBOR: "true",
+      }) };
+      const response = await fetchOfficialResponse(origin + "/apps/ckan-client/public/bor/getBors", options);
+      const result = await response.json();
+      if (result.status !== "success" || typeof result.data !== "object") throw new Error("El BOR no devolvió el sumario");
+      return result.data;
+    };
+    const calendar = await query(today);
+    const editions = [...new Set([...(calendar.fechas ?? []), ...(calendar.fechas_extra ?? [])])]
+      .filter(date => typeof date === "string" && /^20\d{2}-\d{2}-\d{2}$/.test(date) && date <= today).sort().slice(-3);
+    if (!editions.length) throw new Error("No se encontraron ediciones recientes del BOR");
+    return (await Promise.all(editions.map(async day => readRioja((day === today ? calendar : await query(day)).bor, origin, day)))).flat();
+  },
+  bop_soria_sumario: async () => {
+    const origin = "https://bop.dipsoria.es";
+    const editions = soriaEditions(await fetchOfficial(origin + "/index.php/mod.boloficial/relmenu.149"), origin);
+    return (await Promise.all(editions.map(async url => readSoria(await fetchOfficial(url), origin)))).flat();
+  },
+  bop_zamora_sumario: async () => {
+    const origin = "https://www.diputaciondezamora.es";
+    const editions = zamoraEditions(await fetchOfficial(origin + "/opencms/servicios/BOP/bop/index.html"), origin);
+    return (await Promise.all(editions.map(async url => readZamora(await fetchOfficial(url), origin)))).flat();
+  },
   bon_sumario: async () => {
     const origin = "https://bon.navarra.es";
     const editions = navarraEditions(await fetchOfficial(origin + "/es/indice-boletines"), origin);
