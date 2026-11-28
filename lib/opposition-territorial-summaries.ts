@@ -512,22 +512,25 @@ export function valenciaProvincialEdition(header: string, date: string) {
   return number;
 }
 
-export function readLleida(html: string, base: string) {
+export function readProvincialEdicts(html: string, territory: "Girona" | "Lleida") {
+  const pdfBase = territory === "Girona"
+    ? "https://ssl4.ddgi.cat/bopV1/pdf/"
+    : "https://ebop.diputaciolleida.cat/aplicacions/bop/bopV1/fitxers/pdf/";
   const heading = plain(html.match(/<h1\b[^>]*>([\s\S]*?)<\/h1>/i)?.[1] ?? "");
   const [, number, supplement] = heading.match(/^Bop número:\s*(\d+)\/(\d+)\s*-/i) ?? [];
-  if (!number || !supplement) throw new Error("Falta el número de edición del BOP de Lleida");
+  if (!number || !supplement) throw new Error(`Falta el número de edición del BOP de ${territory}`);
   const date = convert(heading);
   const year = date.slice(0, 4);
   const rows = [...html.matchAll(/<li\b[^>]*class="edicte"[^>]*>\s*<a\b[^>]*href="([^"]+)"[^>]*>\s*(\d+)\s*-\s*<span>([\s\S]*?)<\/span>\s*-\s*([\s\S]*?)<\/a>/gi)];
   return selected(rows, ([, href, notice, issuer, summary]) => {
     const title = plain(summary);
     if (!isSelection(title) && !/\badmes[oa]s\b.{0,100}\b(?:exclos[oa]s|convocat[oò]ria)\b|\bprovisi[oó] definitiva del lloc de treball\b/i.test(title)) return;
-    const pdf = official(href, base);
-    if (!new URL(pdf).pathname.startsWith(`/aplicacions/bop/bopV1/fitxers/pdf/${year}/`) || !pdf.endsWith(".pdf")) {
-      throw new Error("El document de l'anunci no correspon al BOP de Lleida");
+    const pdf = official(href, pdfBase);
+    if (!pdf.startsWith(`${pdfBase}${year}/`) || !pdf.endsWith(".pdf")) {
+      throw new Error(`El documento del anuncio no corresponde al BOP de ${territory}`);
     }
     const reference = `BOP-${year}_${supplement}_${number}_${notice}`;
-    return { reference, date, bulletin: `BOP Lleida ${year}/${number}/${supplement}`, title,
+    return { reference, date, bulletin: `BOP ${territory} ${year}/${number}/${supplement}`, title,
       organisation: plain(issuer) || null, url: pdf, pdf };
   });
 }
