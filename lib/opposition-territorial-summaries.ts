@@ -504,6 +504,64 @@ export function readValencia(edition: ValencianEdition, base: string) {
   });
 }
 
+export function valenciaProvincialEdition(header: string, date: string) {
+  const number = header.match(/\bNúmero\s+(\d{1,4})\b/i)?.[1];
+  if (!number || spanishDate(header) !== date || !/\bS\s*U\s*M\s*A\s*R\s*I\s*O\b/i.test(header)) {
+    throw new Error("El sumario del BOP de Valencia no coincide con la edición solicitada");
+  }
+  return number;
+}
+
+export function valenciaProvincialNotices(
+  items: { str: string; transform: number[] }[],
+  annotations: { url?: string; rect?: number[] }[],
+  date: string,
+  number: string,
+  base: string,
+) {
+  const entries = [];
+  const lines = new Map<number, typeof items>();
+  for (const item of items) {
+    if (!item.str) continue;
+    const y = Math.round(item.transform[5] * 10) / 10;
+    const line = lines.get(y) ?? [];
+    line.push(item);
+    lines.set(y, line);
+  }
+  for (const { url, rect } of annotations) {
+    if (!url || !rect || rect[2] - rect[0] < 120) continue;
+    const target = new URL(url, base);
+    const reference = target.searchParams.get("anuncioCSV");
+    if (target.origin !== new URL(base).origin || target.pathname !== "/bop/downloads"
+      || !reference || !/^BOPV-20\d{2}\/\d+$/.test(reference)) continue;
+    const [left, bottom, right, top] = rect;
+    const starting = [...lines.keys()].find(y => y >= bottom - 1 && y < top - 1
+      && lines.get(y)?.some(item => Math.abs(item.transform[4] - left) < 2));
+    if (starting === undefined) throw new Error(`Falta el texto enlazado del anuncio ${reference}`);
+    const fragments = [];
+    const preceding = [...lines.keys()].filter(y => y <= starting).sort((a, b) => b - a);
+    let previous = starting;
+    for (const y of preceding) {
+      if (previous - y > 14) break;
+      const row = lines.get(y) ?? [];
+      const words = row.filter(item => item.transform[4] >= left - 2 && item.transform[4] < right);
+      if (!words.some(item => Math.abs(item.transform[4] - left) < 2)) break;
+      if (y !== starting && row.some(item => /^20\d{2}\/\d+$/.test(item.str.trim()) && item.transform[4] >= right)) break;
+      fragments.push(words.map(item => item.str).join(""));
+      previous = y;
+    }
+    const title = plain(fragments.join(" "));
+    if (!title) throw new Error(`Falta el título del anuncio ${reference}`);
+    entries.push({ reference, title, url: official(url, base) });
+  }
+  return {
+    read: entries.length,
+    records: entries.filter(entry => isSelection(entry.title)).map(entry => ({
+      ...entry, date, bulletin: `BOP Valencia ${date.slice(0, 4)}/${number}`, organisation: null, pdf: entry.url,
+    })),
+  };
+}
+
 function spanishDate(label: string) {
   const [, day, monthName, year] = label.match(/\b(\d{1,2}) de (\w+) de (20\d{2})\b/i) ?? [];
   const month = months.indexOf(monthName?.toLowerCase()) + 1;

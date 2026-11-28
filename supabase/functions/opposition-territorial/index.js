@@ -3,6 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
+  valenciaProvincialEdition, valenciaProvincialNotices,
   readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
@@ -81,6 +82,48 @@ function canaryProvincialPdfCollector(base, label, read) {
 }
 
 const collectors = {
+  bop_valencia_sumario: async () => {
+    const base = "https://bop.dival.es";
+    const portal = await fetchOfficial(base + "/bop/xhtml/portal.xhtml");
+    const [, day, month, year] = portal.match(/id="calen_input"[^>]*value="(\d{2})\/(\d{2})\/(20\d{2})"/) ?? [];
+    if (!year) throw new Error("La portada del BOP de Valencia no identifica la última edición");
+    const latest = Date.parse(`${year}-${month}-${day}T00:00:00Z`);
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    let found = 0;
+    for (let offset = 0; offset < 7 && found < 3; offset++) {
+      const date = new Date(latest - offset * 86_400_000).toISOString().slice(0, 10);
+      const boletinFecha = date.split("-").reverse().join("/");
+      const url = base + "/bop/downloads?" + new URLSearchParams({ boletinFecha, lang: "es" });
+      const response = await fetch(url, { redirect: "error", signal: AbortSignal.timeout(12_000) });
+      if (response.status === 404 && offset) continue;
+      if (!response.ok) throw new Error(`El BOP de Valencia no devolvió ${date} (HTTP ${response.status})`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 12_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Valencia no devolvió un sumario PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        if (document.numPages > 40) throw new Error("El sumario del BOP de Valencia supera el tamaño procesable");
+        const header = (await (await document.getPage(1)).getTextContent()).items.map(item => item.str ?? "").join(" ");
+        const number = valenciaProvincialEdition(header, date);
+        let read = 0;
+        for (let index = 1; index <= document.numPages; index++) {
+          const page = await document.getPage(index);
+          const contents = await page.getTextContent();
+          const items = contents.items.filter(item => item.str && item.transform);
+          const parsed = valenciaProvincialNotices(items, await page.getAnnotations(), date, number, base);
+          read += parsed.read;
+          records.push(...parsed.records);
+        }
+        if (!read) throw new Error("El sumario del BOP de Valencia no contiene referencias de anuncios");
+        found++;
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
+  },
   bop_palencia_sumario: async () => {
     const base = "https://www.diputaciondepalencia.es/servicios/boletin-oficial-provincia";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

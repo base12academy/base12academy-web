@@ -1,8 +1,26 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  valenciaProvincialEdition, valenciaProvincialNotices,
   readMurciaOpenData, readHuelva, readRiojaXml, riojaCalendar, readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
+
+test("Valencia preserves the PDF's registered CSV across publication years", () => {
+  const base = "https://bop.dival.es";
+  const date = "2027-01-04";
+  const number = valenciaProvincialEdition("Número 2 4 de enero de 2027 SUMARIO", date);
+  const url = `${base}/bop/downloads?anuncioCSV=BOPV-2026/14506&lang=es`;
+  const item = (str, x, y) => ({ str, transform: [1, 0, 0, 1, x, y] });
+  const { read, records } = valenciaProvincialNotices([
+    item("Anuncio sobre el proceso de selección", 104, 300),
+    item("para una plaza de auxiliar administrativo.", 104, 288),
+    item("2026/14506", 472, 300),
+  ], [{ url, rect: [104, 299, 452, 311] }, { url, rect: [472, 299, 522, 311] }], date, number, base);
+  assert.equal(read, 1);
+  assert.equal(records[0].reference, "BOPV-2026/14506");
+  assert.equal(records[0].title, "Anuncio sobre el proceso de selección para una plaza de auxiliar administrativo.");
+  assert.equal(records[0].bulletin, "BOP Valencia 2027/2");
+});
 
 test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
   const base = "https://bop.dipgra.es";
