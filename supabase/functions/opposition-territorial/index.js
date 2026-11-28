@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -48,6 +48,35 @@ function catalanCollector(index, label) {
     }
     if (new Set(records.map(x => x.date)).size > 1) throw new Error("El boletín cambió durante la lectura");
     return [...new Map(records.map(record => [record.reference, record])).values()];
+  };
+}
+
+function canaryProvincialPdfCollector(base, label, read) {
+  return async () => {
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const editions = tenerifeIssues(await fetchOfficial(base + "main1.php"), base, today);
+    if (!editions.length) throw new Error(`El calendario del ${label} no devolvió ediciones`);
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    for (const { date, url } of editions) {
+      const pdf = tenerifePdf(await fetchOfficial(url), base, date);
+      const bytes = new Uint8Array(await (await fetchOfficialResponse(pdf)).arrayBuffer());
+      if (bytes.byteLength > 20_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error(`El ${label} no devolvió un PDF válido`);
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        const pages = [];
+        for (let index = 1; index <= Math.min(4, document.numPages); index++) {
+          const contents = await (await document.getPage(index)).getTextContent();
+          pages.push(contents.items.map(item => item.str ?? "").join(" "));
+        }
+        records.push(...read(pages, pdf, date));
+      } finally {
+        await document.cleanup?.();
+      }
+    }
+    return records;
   };
 }
 
@@ -172,33 +201,14 @@ const collectors = {
     }
     return records;
   },
-  bop_tenerife_sumario: async () => {
-    const base = "https://www.bopsantacruzdetenerife.es/bopsc2/";
-    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
-    const editions = tenerifeIssues(await fetchOfficial(base + "main1.php"), base, today);
-    if (!editions.length) throw new Error("El calendario del BOP de Tenerife no devolvió ediciones");
-    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
-    const records = [];
-    for (const { date, url } of editions) {
-      const pdf = tenerifePdf(await fetchOfficial(url), base, date);
-      const bytes = new Uint8Array(await (await fetchOfficialResponse(pdf)).arrayBuffer());
-      if (bytes.byteLength > 20_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
-        throw new Error("El BOP de Tenerife no devolvió un PDF válido");
-      }
-      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
-      try {
-        const pages = [];
-        for (let index = 1; index <= Math.min(4, document.numPages); index++) {
-          const contents = await (await document.getPage(index)).getTextContent();
-          pages.push(contents.items.map(item => item.str ?? "").join(" "));
-        }
-        records.push(...readTenerife(pages, pdf, date));
-      } finally {
-        await document.cleanup?.();
-      }
+  bop_guadalajara_sumario: async feed => {
+    if (!Array.isArray(feed) || feed.length !== 1 || typeof feed[0]?.html !== "string" || feed[0].html.length > 1_500_000) {
+      throw new Error("Falta el sumario del BOP de Guadalajara");
     }
-    return records;
+    return readGuadalajara(feed[0].html, "https://boletin.dguadalajara.es");
   },
+  bop_las_palmas_sumario: canaryProvincialPdfCollector("https://www.boplaspalmas.net/nbop2/", "BOP de Las Palmas", readLasPalmas),
+  bop_tenerife_sumario: canaryProvincialPdfCollector("https://www.bopsantacruzdetenerife.es/bopsc2/", "BOP de Tenerife", readTenerife),
   bop_salamanca_sumario: async () => {
     const base = "https://sede.diputaciondesalamanca.gob.es/opencms/sede/BOP/index.jsp";
     const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

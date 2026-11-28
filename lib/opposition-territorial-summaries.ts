@@ -859,3 +859,39 @@ export function palenciaHeading(raw: string) {
   const title = text.match(/\b(?:bases? (?:de |reguladoras)|convocatoria|lista(?:do)?|relaci[oó]n (?:definitiva|provisional)|nombramiento de tribunal|correcci[oó]n)[\s\S]+/i)?.[0];
   if (title && (isSelection(title) || /bolsa de empleo|pruebas selectivas|tribunal calificador/i.test(title))) return title;
 }
+
+export function readLasPalmas(pages: string[], pdf: string, expected: string) {
+  const first = pages[0] ?? "";
+  const heading = first.match(/Año\s+[A-ZIVXLCDM]+\s+([\s\S]{1,90}?)\s+Número\s+(\d{1,4})/i);
+  if (!heading || spanishDate(heading[1]) !== expected || !/\bSUMARIO\b/i.test(first) || !/LAS PALMAS/i.test(first)) {
+    throw new Error("No se reconoció el sumario del BOP de Las Palmas");
+  }
+  const rows = pages.flatMap(page => [...page.matchAll(/(?:^|\s)(\d{6,8}[A-Z]?)\s+([^\d\s][\s\S]{3,1200}?)\s*\.{4,}/g)]);
+  return selected(rows, ([, reference, raw]) => {
+    const title = plain(raw);
+    if (!isSelection(title) && !/valoraci[oó]n de m[eé]ritos[^.]{0,130}aspirantes|formalizaci[oó]n del contrato[^.]{0,180}(?:aspirantes|proceso)|correcci[oó]n[^.]{0,100}bases[^.]{0,70}plazas|nombramiento[^.]{0,90}proceso de \d+ plazas/i.test(title)) return;
+    return { reference, date: expected, bulletin: `BOP Las Palmas ${expected.slice(0, 4)}/${heading[2]}`, title,
+      organisation: null, url: pdf, pdf };
+  });
+}
+
+export function readGuadalajara(html: string, base: string) {
+  const [, day, month, year, rawNumber] = html.match(/\/boletin\/pdf\/BOP(\d{2})(\d{2})(20\d{2})0*(\d+)\.pdf/i) ?? [];
+  if (!year || !month || !day || !rawNumber) throw new Error("El sumario de Guadalajara no identifica la edición");
+  const date = `${year}-${month}-${day}`;
+  if (!new RegExp(`class=['"]cve['"]>cve${year}0*${rawNumber}<`, "i").test(html)) {
+    throw new Error("El código del sumario de Guadalajara no coincide con el boletín");
+  }
+  const rows = [...html.matchAll(/<div class=['"]itemSumario['"]>([\s\S]*?<p class=['"]codigo_anuncio['"]>\s*\d+\s*<\/p>)/gi)];
+  return selected(rows, ([, row]) => {
+    const article = links(row).find(a => /^\/boletin\/index\.php\/2-anuncios\/\d+-.+/.test(a.href));
+    if (!article) throw new Error("Falta el enlace oficial de un anuncio de Guadalajara");
+    const title = article.title;
+    if (!isSelection(title) && !/\bbolsa de trabajo\b|\btribunal calificador\b|pruebas selectivas/i.test(title)) return;
+    const number = required(row.match(/class=['"]codigo_anuncio['"]>\s*(\d+)\s*</i)?.[1], "el número de anuncio de Guadalajara");
+    const organisation = plain(row.match(/class=['"]pTituloCorto['"]>([^<]*)/i)?.[1] ?? "") || null;
+    const pdf = official(`/boletin/pdf/pdf${year}_${number}.pdf`, base);
+    return { reference: `BOP-GU-${year}-${number}`, date, bulletin: `BOP Guadalajara ${year}/${rawNumber}`, title,
+      organisation, url: official(article.href, base), pdf };
+  });
+}
