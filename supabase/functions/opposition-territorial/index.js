@@ -6,7 +6,7 @@ import {
   boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
-  readAragon, readDogc, readRioja, readSoria, readZamora, soriaEditions, zamoraEditions,
+  murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readZamora, soriaEditions, zamoraEditions,
 } from "../../../lib/opposition-territorial-summaries.ts";
 
 async function fetchOfficialResponse(url, options) {
@@ -52,6 +52,45 @@ function catalanCollector(index, label) {
 }
 
 const collectors = {
+  bocantabria_sumario: async () => {
+    const base = "https://boc.cantabria.es/boces/";
+    const madrid = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" });
+    const months = new Set([0, 6].map(offset => madrid.format(new Date(Date.now() - offset * 86_400_000)).slice(0, 7)));
+    const calendars = await Promise.all([...months].map(async month => {
+      const [year, number] = month.split("-");
+      return JSON.parse(await fetchOfficial(base + `busquedaBoletines.do?mes=${Number(number)}&year=${year}`));
+    }));
+    const entries = calendars.flat().filter(row => Number.isInteger(row.id) && [0, 1, 3].includes(row.tipoBol)
+      && Number.isFinite(row.fecBolMilis)).sort((a, b) => b.fecBolMilis - a.fecBolMilis).slice(0, 5);
+    if (!entries.length) throw new Error("El calendario del BOC no devolvió ediciones");
+    const records = await Promise.all(entries.map(async row => {
+      const endpoint = row.tipoBol === 0 ? "verBoletin.do?idBolOrd=" : "verBoletinExtraordinario.do?id=";
+      const read = async url => {
+        const response = await fetchOfficialResponse(url);
+        return new TextDecoder("windows-1252").decode(await response.arrayBuffer());
+      };
+      if (row.tipoBol !== 3) return readCantabria(await read(base + endpoint + row.id), base);
+      const [year, month, day] = madrid.format(new Date(row.fecBolMilis)).split("-");
+      const html = await read(base + `verBoletin.do?dia=${Number(day)}&mes=${Number(month)}&anio=${year}&tipoBol=1`);
+      const issueIds = [...new Set([...html.matchAll(/href="verBoletinExtraordinario\.do\?id=(\d+)"/g)].map(match => match[1]))];
+      if (!issueIds.length) throw new Error("El BOC no devolvió las ediciones extraordinarias");
+      return (await Promise.all(issueIds.map(async id => readCantabria(await read(base + endpoint + id), base)))).flat();
+    }));
+    return records.flat();
+  },
+  borm_sumario: async () => {
+    const origin = "https://www.borm.es";
+    const root = origin + "/services/boletin/";
+    const latest = await fetchOfficial(root + "ultimo");
+    let date = murciaDates(latest, "BoletinDTO").date;
+    const records = [];
+    for (let index = 0; index < 4 && date; index++) {
+      const summary = await fetchOfficial(root + "fecha/" + date + "/sumario");
+      records.push(...readMurcia(summary, origin, date));
+      date = murciaDates(summary, "SumarioBoletinDTO").previous;
+    }
+    return records;
+  },
   boa_sumario: async () => {
     const origin = "https://www.boa.aragon.es";
     const path = origin + "/cgi-bin/EBOA/BRSCGI?CMD=VERLST&BASE=BOLE&DOCS=1-250&SEC=OPENDATABOAJSONELI&OUTPUTMODE=JSON&SORT=-PUBL&SEPARADOR=&PUBL-C=";

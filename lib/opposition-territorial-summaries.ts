@@ -10,14 +10,14 @@ function plain(value: string) {
     .replace(/&(?:amp|#38);/g, "&")
     .replace(/&#(\d{1,6});/g, (_, raw) => String.fromCodePoint(Math.min(Number(raw), 0x10ffff)))
     .replace(/&([a-z]+);/gi, (entity, name) => {
-      const named: Record<string, string> = { nbsp: " ", ordm: "º", ordf: "ª", quot: '"', apos: "'", ccedil: "ç" };
-      return named[name] ?? (name.endsWith("acute") && name.length === 6 ? (name[0] + "\u0301").normalize("NFC") : entity);
+      const named: Record<string, string> = { nbsp: " ", ordm: "º", ordf: "ª", quot: '"', apos: "'", ccedil: "ç", ntilde: "ñ", uuml: "ü" };
+      return named[name.toLowerCase()] ?? (name.toLowerCase().endsWith("acute") && name.length === 6 ? (name[0] + "\u0301").normalize("NFC") : entity);
     })
     .replace(/\s+/g, " ").trim();
 }
 
 function isSelection(title: string) {
-  return isSelectionNotice(title) || /proc[eé]s (?:selectiu|de selecci[oó])|borsa (?:de treball|d['’]ocupaci[oó])|concurs[ -]oposici[oó]|bolsa de emprego|proceso de selecci[oó]n|(?:bases|convocat[oò]ria)[^.]{0,120}(?:praza[ s]|plaça[ s]|personal)|oposiciones[^.]{0,90}(?:funcionari|pruebas)/i.test(title);
+  return isSelectionNotice(title) || /proc[eé]s (?:selectiu|de selecci[oó])|borsa (?:de treball|d['’]ocupaci[oó])|concurs[ -]oposici[oó]|bolsa de emprego|proceso de selecci[oó]n|(?:lista|relaci[oó]n) (?:definitiva|provisional)[^.]{0,100}para la selecci[oó]n de|concursos? de acceso a cuerpos? de funcionarios? docentes?|concursos? p[uú]blicos? para la provisi[oó]n de plazas de personal docente|(?:bases|convocat[oò]ria)[^.]{0,120}(?:praza[ s]|plaça[ s]|personal)|oposiciones[^.]{0,90}(?:funcionari|pruebas)/i.test(title);
 }
 
 function convert(date: string) {
@@ -411,5 +411,55 @@ export function readDogc(edition: DogcEdition, apiOrigin: string, number: string
     if (!reference || !/^\d+$/.test(reference)) throw new Error("Falta la referencia del DOGC");
     const url = `https://dogc.gencat.cat/es/document-del-dogc/?documentId=${reference}`;
     return { reference, date, bulletin: `DOGC ${number}`, title, organisation, url, pdf };
+  });
+}
+
+function xmlValue(xml: string, tag: string) {
+  return xml.match(new RegExp(`<${tag}>([\\s\\S]*?)<\/${tag}>`))?.[1] ?? "";
+}
+
+export function murciaDates(xml: string, root: "BoletinDTO" | "SumarioBoletinDTO") {
+  if (!xml.includes(`<${root}>`)) throw new Error("El BORM no devolvió una edición válida");
+  const date = required(xmlValue(xml, "fechaPublicacion"), "la fecha del BORM");
+  const previous = xmlValue(xml, "fechaAnterior") || null;
+  convert(date);
+  if (previous) convert(previous);
+  return { date, previous };
+}
+
+export function readMurcia(xml: string, base: string, expectedDate: string) {
+  const { date: rawDate } = murciaDates(xml, "SumarioBoletinDTO");
+  const date = convert(rawDate);
+  const number = required(xmlValue(xml, "numero"), "el número del BORM");
+  if (rawDate !== expectedDate || !/^\d+$/.test(number)) throw new Error("La edición del BORM no coincide");
+  const year = date.slice(0, 4);
+  return selected([...xml.matchAll(/<anunciosBoletin>\s*<id>\d+<\/id>([\s\S]*?)<\/anunciosBoletin>/g)], ([, row]) => {
+    const title = plain(xmlValue(row, "sumario"));
+    if (!isSelection(title)) return;
+    const reference = xmlValue(row, "numero");
+    if (!/^\d+$/.test(reference) || xmlValue(row, "ano") !== year || xmlValue(row, "fechaPublicacion") !== rawDate) {
+      throw new Error("La referencia del anuncio del BORM no coincide con la edición");
+    }
+    const pdf = official(`/services/anuncio/ano/${year}/numero/${reference}/pdf`, base);
+    return { reference: `${year}/${reference}`, date, bulletin: `BORM ${year}/${number}`, title,
+      organisation: plain(xmlValue(row, "anunciante")) || null, url: pdf, pdf };
+  });
+}
+
+export function readCantabria(html: string, base: string) {
+  const label = plain(html.match(/<span class="titulo2">([^<]+)<\/span>/i)?.[1] ?? "");
+  const date = convert(label);
+  const number = required(label.match(/N[úu]m\.\s*(\d+)/i)?.[1], "el número del BOC");
+  const rows = html.split(/<span class="spanH4">/i).slice(1).flatMap(group => {
+    const organisation = plain(group.split("</span>")[0]) || null;
+    return [...group.matchAll(/<p>((?:(?!<\/p>)[\s\S])*?)<\/p>\s*<div class="enlacesDoc">\s*<div class="tipoPDFanuncio">([\s\S]*?)<\/div>/gi)]
+      .map(([, title, content]) => ({ title: plain(title), content, organisation }));
+  });
+  return selected(rows, ({ title, content, organisation }) => {
+    if (!isSelection(title)) return;
+    const link = links(content).find(x => /^verAnuncioAction\.do\?idAnuBlob=\d+$/.test(x.href));
+    const reference = required(link?.title.match(/BOC-20\d{2}-\d+/)?.[0], "la referencia del BOC");
+    const pdf = official(required(link?.href, "el documento del BOC"), base);
+    return { reference, date, bulletin: `BOC ${date.slice(0, 4)}/${number}`, title, organisation, url: pdf, pdf };
   });
 }
