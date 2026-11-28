@@ -3,7 +3,7 @@ import {
   readDogFeed, verifyBojaArticle, ceutaIssueLinks, ceutaPdfPath, readCeutaSummary, doeIssues, readDoeIssue,
 } from "../../../lib/opposition-bulletins.ts";
 import {
-  readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
+  readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
   murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRioja, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
@@ -198,6 +198,76 @@ const collectors = {
       } finally {
         await document.cleanup?.();
       }
+    }
+    return records;
+  },
+  bop_huelva_sumario: async () => {
+    const origin = "https://s2.diphuelva.es";
+    const publish = async (type, date) => {
+      const response = await fetchOfficialResponse(origin + "/lib/bope/anuncios_bop/ajaxAnuncios.php", {
+        method: "POST", body: new URLSearchParams({ tipo: type, fecha: date }),
+      });
+      return response.json();
+    };
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const latest = await publish("1", today);
+    const day = latest.fecha_publicacion;
+    if (!latest.success || !/^20\d{2}-\d{2}-\d{2}$/.test(day) || day > today) {
+      throw new Error("La portada de Huelva no devolvió la última edición");
+    }
+    const records = readHuelva(latest, origin, day);
+    const date = new Date(day + "T00:00:00Z");
+    for (let offset = 1; offset <= 4; offset++) {
+      const earlier = new Date(date.getTime() - offset * 86_400_000).toISOString().slice(0, 10);
+      const issue = await publish("2", earlier);
+      if (issue.success) {
+        records.push(...readHuelva(issue, origin, earlier));
+      } else if (issue.fecha_elegida !== earlier || issue.mensaje !== "Fallo al consultar el último boletín") {
+        throw new Error("El calendario de Huelva devolvió una respuesta inesperada");
+      }
+    }
+    return records;
+  },
+  bop_teruel_sumario: async () => {
+    const origin = "https://236ws.dpteruel.es";
+    const latest = teruelLatest(await fetchOfficial(origin + "/DPT/bopt.nsf/inicio.xsp"));
+    const latestDay = new Date(latest + "T00:00:00Z");
+    const dates = Array.from({ length: 5 }, (_, offset) =>
+      new Date(latestDay.getTime() - offset * 86_400_000).toISOString().slice(0, 10));
+    const { getDocumentProxy } = await import("npm:unpdf@2.2.3");
+    const records = [];
+    let found = 0;
+    for (const date of dates) {
+      const pdf = origin + teruelPdfPath(date);
+      const response = await fetch(pdf, { redirect: "error", signal: AbortSignal.timeout(12_000) });
+      if (response.status === 404 && date !== latest) continue;
+      if (!response.ok) throw new Error(`El BOP de Teruel no devolvió el PDF de ${date} (HTTP ${response.status})`);
+      const bytes = new Uint8Array(await response.arrayBuffer());
+      if (bytes.byteLength > 20_000_000 || new TextDecoder().decode(bytes.subarray(0, 5)) !== "%PDF-") {
+        throw new Error("El BOP de Teruel no devolvió un PDF válido");
+      }
+      const document = await getDocumentProxy(bytes, { isEvalSupported: false });
+      try {
+        if (document.numPages > 250) throw new Error("La edición de Teruel supera el tamaño procesable");
+        const header = (await (await document.getPage(1)).getTextContent()).items.map(item => item.str ?? "").join(" ");
+        const number = teruelEdition(header, date);
+        for (let page = 2; page <= document.numPages; page++) {
+          const text = await (await document.getPage(page)).getTextContent();
+          const lines = [];
+          for (const item of text.items) {
+            if (!item.transform || !item.str) continue;
+            const y = item.transform[5];
+            const last = lines.at(-1);
+            if (last && Math.abs(last.y - y) < 1) last.text += item.str;
+            else lines.push({ y, text: item.str });
+          }
+          records.push(...readTeruelPage(lines, pdf, date, number, page));
+        }
+        found++;
+      } finally {
+        await document.cleanup?.();
+      }
+      if (found === 3) break;
     }
     return records;
   },

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
+  readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
 
 test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
@@ -94,4 +94,35 @@ test("Toledo reads the insertion number and issuer within the edition", () => {
     </ul>`, base, "2026-11-27");
   assert.equal(notice.reference, "2026/5434");
   assert.equal(notice.organisation, "AYUNTAMIENTO");
+});
+
+test("Las Palmas reads entries placed before the cover title in the signed PDF text", () => {
+  const text = "2394336 Bases específicas de convocatoria para cubrir 11 plazas de Auxiliar ....... "
+    + "GOBIERNO DE CANARIAS LAS PALMAS Año CI Viernes, 27 de noviembre de 2026 Número 142 SUMARIO";
+  const [entry] = readLasPalmas([text], "https://www.boplaspalmas.net/bop.pdf", "2026-11-27");
+  assert.equal(entry.reference, "2394336");
+  assert.equal(entry.date, "2026-11-27");
+});
+
+test("Guadalajara uses the displayed announcement number instead of the article id", () => {
+  const base = "https://boletin.dguadalajara.es";
+  const fixture = `
+    <div class='itemSumario'><h3><a href='/boletin/index.php/2-anuncios/66781-ANUNCIO'>Creación de una bolsa de trabajo</a></h3>
+    <p class='pTituloCorto'>AYUNTAMIENTO</p><div><p class="codigo_anuncio">3152</p></div></div>
+    <p class='cve'>cve20260228</p><a href='/boletin/pdf/BOP271120260228.pdf'>Boletín</a>`;
+  const [entry] = readGuadalajara(fixture, base);
+  assert.equal(entry.reference, "BOP-GU-2026-3152");
+  assert.equal(entry.pdf, base + "/boletin/pdf/pdf2026_3152.pdf");
+  assert.throws(() => readGuadalajara(fixture.replace("cve20260228", "cve20260227"), base), /no coincide/);
+});
+
+test("Teruel separates the notice heading from subsequent body text", () => {
+  const title = "Relación provisional de aspirantes admitidos y excluidos";
+  const [entry] = readTeruelPage([
+    {text: "HIJAR", y: 710}, {text: "Núm. 2026-3581", y: 697},
+    {text: title, y: 660}, {text: "Texto del anuncio", y: 600},
+  ], "https://236ws.dpteruel.es/bop.pdf", "2026-11-26", "227", 2);
+  assert.equal(entry.reference, "2026-3581");
+  assert.equal(entry.title, title);
+  assert.match(entry.pdf, /#page=2$/);
 });

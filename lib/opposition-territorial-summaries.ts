@@ -895,3 +895,67 @@ export function readGuadalajara(html: string, base: string) {
       organisation, url: official(article.href, base), pdf };
   });
 }
+
+export function teruelLatest(html: string) {
+  const [, year, month, day] = html.match(/\/DPT\/bopt\.nsf\/Redireccion\?OpenPage&(?:amp;)?dia=(20\d{2})(\d{2})(\d{2})"/i) ?? [];
+  if (!year || !month || !day) throw new Error("La portada de Teruel no identifica la última edición");
+  return `${year}-${month}-${day}`;
+}
+
+export function teruelPdfPath(date: string) {
+  const [year, month, day] = date.split("-");
+  return `/estatico/boletines/${year}/${Number(day)}${months[Number(month) - 1]}.pdf`;
+}
+
+export function teruelEdition(header: string, date: string) {
+  const number = header.match(/Número\s+(\d{1,4})/i)?.[1];
+  if (!number || spanishDate(header) !== date || !/\bS\s*U\s*M\s*A\s*R\s*I\s*O\b/i.test(header)) throw new Error("La edición del BOP de Teruel no coincide");
+  return number;
+}
+
+export function readTeruelPage(lines: { text: string; y: number }[], pdf: string, date: string, number: string, pageNumber: number) {
+  return lines.flatMap((line, index) => {
+    const ref = line.text.match(/^Núm\.\s*(20\d{2}-\d+)$/i)?.[1];
+    if (!ref || !ref.startsWith(date.slice(0, 4))) return [];
+    const body = [];
+    let previous: { text: string; y: number } | undefined;
+    for (const next of lines.slice(index + 1, index + 11)) {
+      if ((previous && previous.y - next.y > 24) || /^(?:Núm\.|Cód\.\s*Validación|DEPÓSITO LEGAL)/i.test(next.text)) break;
+      body.push(next.text);
+      previous = next;
+    }
+    const title = plain(body.join(" "));
+    if (!isSelection(title) && !/\bbolsa de (?:empleo|trabajo)\b|pruebas de selecci[oó]n|lista[^.]{0,85}admitid/i.test(title)) return [];
+    const issuer = lines[index - 1]?.text.trim();
+    const url = pdf + "#page=" + pageNumber;
+    return [{ reference: ref, date, bulletin: `BOP Teruel ${date.slice(0, 4)}/${number}`, title,
+      organisation: issuer || null, url, pdf: url }];
+  });
+}
+
+interface HuelvaEdition {
+  success: boolean;
+  fecha_publicacion: string;
+  Indice: { num_bop: string; documento: string };
+  Anuncios: { titulo: string; fecha_publicacion: string; csv: string; documento: string; entidad_anunciante: string }[];
+}
+
+export function readHuelva(edition: HuelvaEdition, base: string, requested: string) {
+  const { fecha_publicacion: date, Indice: index, Anuncios: entries } = edition;
+  const year = date?.slice(0, 4);
+  if (!edition.success || date !== requested || !/^\d+$/.test(index?.num_bop ?? "") || !Array.isArray(entries)) {
+    throw new Error("El BOP de Huelva no devolvió la edición solicitada");
+  }
+  return selected(entries, entry => {
+    const title = plain(entry.titulo);
+    if (!isSelection(title) && !/bases (?:de la convocatoria )?para la selecci[oó]n/i.test(title)) return;
+    if (!/^BOPxs[A-Za-z0-9/+]{12,76}={0,2}$/.test(entry.csv)
+      || !new RegExp(`^Anuncio_\\d+_BOP-${index.num_bop}_${year}\\.pdf$`).test(entry.documento)
+      || entry.fecha_publicacion?.slice(0, 10) !== date) throw new Error("El BOP de Huelva no identifica el anuncio");
+    const reference = entry.csv.replaceAll("+", "-").replaceAll("/", "_").replace(/=+$/, "");
+    const pdf = official(`/portalweb/bope/anuncios/${entry.documento}`, base);
+    const url = "https://verifirma.diphuelva.es/code/" + encodeURIComponent(entry.csv);
+    return { reference, date, bulletin: `BOP Huelva ${year}/${index.num_bop}`, title,
+      organisation: entry.entidad_anunciante || null, url, pdf };
+  });
+}
