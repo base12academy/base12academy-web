@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  readHuelva, readRiojaXml, riojaCalendar, readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
+  readMurciaOpenData, readHuelva, readRiojaXml, riojaCalendar, readGuadalajara, readLasPalmas, readTeruelPage, readTenerife, readToledo, catalanPages, openCmsLatest, readAsturias, readBadajoz, readCaceres, readCatalanBop, readOpenCmsIssue,
 } from "../lib/opposition-territorial-summaries.ts";
 
 test("reads the official code and publication date in an OpenCms provincial bulletin", () => {
@@ -155,4 +155,15 @@ test("Huelva keeps the exact verifier code beside its storage key", () => {
   }, "https://s2.diphuelva.es", "2026-11-24");
   assert.match(entry.reference, /^[A-Za-z0-9_-]+$/);
   assert.equal(decodeURIComponent(new URL(entry.url).pathname.split("/").at(-1)), csv);
+});
+
+test("Murcia reads the exact publication code and validates the signed document link", () => {
+  const notice = ["SUPLEMENTO", "2482", "843164", "6", "2026-05-29 00:00:00", "Convocatoria de pruebas selectivas",
+    "Comunidad Autónoma", "I", "2. Autoridades y Personal", "Consejería de Educación", "0", "2026", "RESOLUCION",
+    "", "", "", "A-290526-2482", "https://www.borm.es/#/home/anuncio/29-05-2026/2482",
+    "https://www.borm.es/services/anuncio/843164/pdf", "2"];
+  const [entry] = readMurciaOpenData([notice], "2026-05-30");
+  assert.equal(entry.reference, "A-290526-2482");
+  assert.equal(entry.bulletin, "BORM Suplemento 2026/6");
+  assert.throws(() => readMurciaOpenData([notice], "2026-06-30"), /ediciones recientes/);
 });

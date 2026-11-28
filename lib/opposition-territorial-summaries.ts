@@ -432,31 +432,34 @@ function xmlValue(xml: string, tag: string) {
   return xml.match(new RegExp(`<${tag}>([\\s\\S]*?)<\/${tag}>`))?.[1] ?? "";
 }
 
-export function murciaDates(xml: string, root: "BoletinDTO" | "SumarioBoletinDTO") {
-  if (!xml.includes(`<${root}>`)) throw new Error("El BORM no devolvió una edición válida");
-  const date = required(xmlValue(xml, "fechaPublicacion"), "la fecha del BORM");
-  const previous = xmlValue(xml, "fechaAnterior") || null;
-  convert(date);
-  if (previous) convert(previous);
-  return { date, previous };
-}
-
-export function readMurcia(xml: string, base: string, expectedDate: string) {
-  const { date: rawDate } = murciaDates(xml, "SumarioBoletinDTO");
-  const date = convert(rawDate);
-  const number = required(xmlValue(xml, "numero"), "el número del BORM");
-  if (rawDate !== expectedDate || !/^\d+$/.test(number)) throw new Error("La edición del BORM no coincide");
-  const year = date.slice(0, 4);
-  return selected([...xml.matchAll(/<anunciosBoletin>\s*<id>\d+<\/id>([\s\S]*?)<\/anunciosBoletin>/g)], ([, row]) => {
-    const title = plain(xmlValue(row, "sumario"));
-    if (!isSelection(title)) return;
-    const reference = xmlValue(row, "numero");
-    if (!/^\d+$/.test(reference) || xmlValue(row, "ano") !== year || xmlValue(row, "fechaPublicacion") !== rawDate) {
-      throw new Error("La referencia del anuncio del BORM no coincide con la edición");
+export function readMurciaOpenData(dataset: unknown, today: string) {
+  if (!Array.isArray(dataset) || !dataset.length) throw new Error("El índice oficial del BORM no devolvió registros");
+  const entries = dataset.flatMap(row => {
+    if (!Array.isArray(row) || row.length < 20 || typeof row[4] !== "string") return [];
+    const date = row[4].match(/^(20\d{2}-\d{2}-\d{2}) /)?.[1];
+    return date && date <= today ? [{ row, date }] : [];
+  });
+  const dates = [...new Set(entries.map(entry => entry.date))].sort().slice(-5);
+  const latest = dates.at(-1);
+  const minimum = new Date(new Date(today + "T00:00:00Z").getTime() - 14 * 86_400_000).toISOString().slice(0, 10);
+  if (!latest || latest < minimum) throw new Error("El índice oficial del BORM no contiene ediciones recientes");
+  const base = "https://www.borm.es";
+  return selected(entries.filter(entry => dates.includes(entry.date)), ({ row, date }) => {
+    const [type, notice, documentId, issue, , heading, , , , issuer, , year, , , , , reference, detail, attachment] = row;
+    const title = typeof heading === "string" ? plain(heading) : "";
+    if (!isSelection(title) && !/pruebas selectivas|constituci[oó]n de (?:una )?bolsa de (?:trabajo|empleo)/i.test(title)) return;
+    const shortDate = date.slice(2).split("-").reverse().join("");
+    if ((type !== "BOLETIN" && type !== "SUPLEMENTO") || year !== date.slice(0, 4) || !/^\d+$/.test(issue)
+      || !/^\d+$/.test(notice) || !/^\d+$/.test(documentId) || reference !== `A-${shortDate}-${notice}`) {
+      throw new Error("La referencia oficial del BORM no corresponde a la edición");
     }
-    const pdf = official(`/services/anuncio/ano/${year}/numero/${reference}/pdf`, base);
-    return { reference: `${year}/${reference}`, date, bulletin: `BORM ${year}/${number}`, title,
-      organisation: plain(xmlValue(row, "anunciante")) || null, url: pdf, pdf };
+    const url = official(detail, base);
+    const pdf = official(attachment, base);
+    if (new URL(pdf).pathname !== `/services/anuncio/${documentId}/pdf` || !new URL(url).hash.endsWith("/" + notice)) {
+      throw new Error("El enlace del BORM no corresponde a la publicación");
+    }
+    const bulletin = type === "SUPLEMENTO" ? `BORM Suplemento ${year}/${issue}` : `BORM ${year}/${issue}`;
+    return { reference, date, bulletin, title, organisation: typeof issuer === "string" ? plain(issuer) || null : null, url, pdf };
   });
 }
 

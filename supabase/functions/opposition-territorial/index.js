@@ -6,7 +6,7 @@ import {
   readHuelva, readTeruelPage, teruelEdition, teruelLatest, teruelPdfPath, readGuadalajara, readLasPalmas, palenciaHeading, palenciaIssues, segoviaIssues, segoviaNotice, segoviaPdf, readTenerife, tenerifeIssues, tenerifePdf, readSalamanca, salamancaDates, readToledo, toledoIssues, readAlicante, readGipuzkoa, ourenseArticles, readCaceres, leonArticle, leonCandidate, leonSummary, zaragozaArticles, zaragozaIssues, zaragozaReference, albaceteArticles, badajozIssues, readAlava, readBadajoz, boibSection, cadizEditions, latestBoib, navarraEditions, readBoib, readCadiz, readNavarra,
   catalanPages, jaenEditions, openCmsLatest, pontevedraEditions, readAsturias, readBopv, readCatalanBop,
   readCordoba, readCoruna, readDocm, readJaen, readLugo, readOpenCmsIssue, readPontevedra,
-  murciaDates, readAragon, readCantabria, readDogc, readMurcia, readRiojaXml, riojaCalendar, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
+  readAragon, readCantabria, readDogc, readMurciaOpenData, readRiojaXml, riojaCalendar, readSoria, readValencia, readZamora, soriaEditions, zamoraEditions,
 } from "../../../lib/opposition-territorial-summaries.ts";
 
 async function fetchOfficialResponse(url, options) {
@@ -551,29 +551,12 @@ const collectors = {
     return records;
   },
   borm_sumario: async () => {
-    const origin = "https://www.borm.es";
-    const root = "https://borm.es/services/boletin/";
-    const read = async path => {
-      const url = new URL(path, root);
-      const response = await fetch(url, {
-        headers: { Accept: "application/xml", "Accept-Encoding": "identity" },
-        signal: AbortSignal.timeout(12_000),
-      });
-      const actual = new URL(response.url);
-      if (!response.ok || !["borm.es", "www.borm.es"].includes(actual.host) || actual.protocol !== "https:" || actual.pathname !== url.pathname) {
-        throw new Error(`El BORM no devolvió el recurso oficial solicitado (HTTP ${response.status}, dominio ${actual.hostname})`);
-      }
-      return await response.text();
-    };
-    const latest = await read("ultimo");
-    let date = murciaDates(latest, "BoletinDTO").date;
-    const records = [];
-    for (let index = 0; index < 4 && date; index++) {
-      const summary = await read("fecha/" + date + "/sumario");
-      records.push(...readMurcia(summary, origin, date));
-      date = murciaDates(summary, "SumarioBoletinDTO").previous;
-    }
-    return records;
+    const source = "https://transparencia.carm.es/rest-services/services/restFile/BORMIndice.json";
+    const today = new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Madrid", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+    const response = await fetchOfficialResponse(source);
+    const bytes = await response.arrayBuffer();
+    if (bytes.byteLength > 15_000_000) throw new Error("El índice oficial del BORM supera el tamaño previsto");
+    return readMurciaOpenData(JSON.parse(new TextDecoder().decode(bytes)), today);
   },
   boa_sumario: async () => {
     const origin = "https://www.boa.aragon.es";
