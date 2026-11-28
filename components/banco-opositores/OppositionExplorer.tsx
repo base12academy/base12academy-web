@@ -196,7 +196,7 @@ export default function OppositionExplorer({
       <button className={styles.outlineButton} type="button" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(value => !value)}>
         {calendarOpen ? "Cerrar calendario" : "Ver calendario oficial"}
       </button>
-      {calendarOpen && <OppositionCalendar key={filters.territory} territory={filters.territory} />}
+      {calendarOpen && <OppositionCalendar territory={filters.territory} />}
 
       <section id="crear-alerta" className={styles.resultsSection} aria-live="polite">
         <div className={styles.sectionHeading}>
