@@ -41,3 +41,9 @@ Las peticiones HTTPS 26031–26037 enviadas por pg_net devolvieron HTML de verif
 La ejecución programada del BOE del 28 de noviembre a las 17:20 UTC terminó con éxito, detectó 28 publicaciones y encoló cero avisos. La base contiene 2.857 publicaciones estatales, 126 autonómicas y 9 provinciales. De las estatales, 202 están asociadas a fichas activas sin identificador canónico: 127 convocatorias, 44 modificaciones, 28 listas y 3 cambios de plazo. Este recuento no identifica por sí solo el lote histórico de 1.570.
 
 En pg_net, el RSS alternativo de Valladolid agotó 25 segundos, el PDF de Cuenca devolvió 403 y el PDF de Bizkaia devolvió HTML. El servidor documental de Ciudad Real en el puerto 4443 respondió HTTP 200 y cabecera PDF para el anuncio 3838, pero pg_net mostró solo 79 caracteres al leer el binario como texto. Falta recuperar y validar el documento con transporte binario, además de automatizar la lectura del índice. Ninguna de estas pruebas creó publicaciones ni alertas.
+
+## Repetición de las conexiones y descarga binaria
+
+Las solicitudes 26094–26100 desde Supabase reprodujeron los errores de las siete rutas. Con el cliente HTTP privado y un plazo de 25 segundos, el documento 7914840 del anuncio 3838 de Ciudad Real devolvió HTTP 200, 685793 bytes, cabecera PDF y marcador de fin. Dos descargas devolvieron la misma huella SHA-256 `31c11358025e5f5c90c732f4de0ae5dfff4bd7903e8f5bb180f678d36fa77f17`. El acceso al sumario fechado del 27 de noviembre con ese cliente falló en OpenSSL. Sigue pendiente descubrir automáticamente los anuncios de cada nueva edición y probar su inserción idempotente.
+
+Supabase confirmó RLS habilitada en las tablas de convocatorias, publicaciones, suscriptores, alertas, notificaciones y bandeja territorial. Las cuatro últimas carecían de políticas de acceso por filas. Las dos primeras tenían sus políticas de lectura pública. Esta consulta revisó el catálogo de políticas, sin acceder a datos de suscriptores.
