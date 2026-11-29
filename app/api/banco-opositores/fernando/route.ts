@@ -57,7 +57,7 @@ async function findCandidates(goalTokens: Set<string>, scope: ReturnType<typeof 
         .select(publicCallFields)
         .eq("active", true)
         .in(scope.column, scope.names)
-        .or(searchTerms.flatMap((term) => ["title", "organisation", "specialty"]
+        .or(searchTerms.flatMap((term) => ["title", "organisation", "specialty", "summary"]
           .map((column) => `${column}.ilike.%${term}%`)).join(","))
         .order("publication_date", { ascending: false })
         .order("id")
@@ -95,7 +95,7 @@ export async function POST(request: Request) {
     const ranked = candidates
       .map((call) => {
         const callTokens = tokens(
-          [call.title, call.specialty, call.organisation, call.administration].filter(Boolean).join(" ")
+          [call.title, call.specialty, call.organisation, call.administration, scope ? call.summary : null].filter(Boolean).join(" ")
         );
         const shared = sharedWords(goalTokens, callTokens);
         const sameTerritory = Boolean(scope || (normalizedTerritory

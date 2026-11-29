@@ -45,7 +45,9 @@ export async function GET(request: NextRequest) {
     if (administration) query = query.ilike("administration", `%${administration}%`);
     if (category) query = query.ilike("specialty", `%${category}%`);
     if (group) query = query.ilike("group_category", `%${group}%`);
-    if (status) query = query.ilike("status", status);
+    const exactStatus = status === "listas" ? "listas publicadas"
+      : status === "examen" ? "examen convocado" : status;
+    if (exactStatus) query = query.ilike("status", exactStatus);
     if (/^\d{4}-\d{2}-\d{2}$/.test(date)) query = query.gte("publication_date", date);
 
     const today = madridDate();
