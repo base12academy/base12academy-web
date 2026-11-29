@@ -1,3 +1,4 @@
+import CourseUpdateDate from "@/components/CourseUpdateDate";
 import type { Metadata } from "next";
 import Image from "next/image";
 import Link from "next/link";
@@ -53,6 +54,7 @@ export default async function OppositionPage({params,searchParams}:{params:Promi
         </div>
       </section>
       <section className={styles.section} id="preparacion"><p className={styles.eyebrow}>Modalidades y precios</p><h2>Elige cómo preparar la oposición</h2><p className={styles.sectionIntro}>Precios visibles antes de iniciar la matrícula. La ficha final del paquete confirma los recursos incluidos en ese curso.</p>
+        <CourseUpdateDate slug={item.slug} />
         <div className={styles.planGrid}>{plans.map(plan=><article className={styles.plan} key={plan.slug}><h3>{plan.name}</h3><strong className={styles.planPrice}>{plan.price}</strong><small>{plan.term}</small><ul>{plan.points.map(point=><li key={point}>{point}</li>)}</ul>
           {isTropa?<Link className={styles.planLink} href="/tropa-y-marineria">Ver preparación</Link>:canPurchase?<Link className={styles.planLink} href={`/oposiciones/${item.slug}?matricula=1&modalidad=${plan.slug}#matricula`}>Elegir {plan.name}</Link>:<span className={styles.unavailable}>Matrícula no disponible</span>}
         </article>)}

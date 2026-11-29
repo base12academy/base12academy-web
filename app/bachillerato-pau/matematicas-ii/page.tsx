@@ -1,3 +1,4 @@
+import CourseUpdateDate from "@/components/CourseUpdateDate";
 import Image from "next/image";
 import Link from "next/link";
 import styles from "./page.module.css";
@@ -47,6 +48,7 @@ export default function MatematicasIILanding() {
         <h1>No memorices fórmulas: aprende a resolver.</h1>
         <p>Procedimientos paso a paso, práctica graduada, errores típicos y entrenamiento PAU para saber qué hacer cuando cambia el ejercicio.</p>
         <div className={styles.price}>Desde <strong>199 €</strong> · pago único</div>
+        <CourseUpdateDate slug="matematicas-ii" />
         <small>Curso completo desde 249 € · aprox. 1 €/hora de apoyo durante el curso.</small>
         <div className={styles.heroActions}><a className={styles.primary} href="#modalidades">Ver modalidades</a><Link className={styles.outline} href="/dashboard/matematicas-ii">Ver primera unidad</Link></div>
         <div className={styles.micro}><span>✓ 49 unidades operativas</span><span>✓ PAU por modalidad</span><span>✓ Rocío y Fernando</span></div>

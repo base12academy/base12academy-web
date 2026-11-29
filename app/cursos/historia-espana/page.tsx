@@ -1,3 +1,4 @@
+import CourseUpdateDate from "@/components/CourseUpdateDate";
 import Link from "next/link";
 import type { CSSProperties } from "react";
 
@@ -161,6 +162,7 @@ export default function CursoHistoriaEspanaPage() {
             tu preparación de Bachillerato y PAU.
           </p>
 
+          <CourseUpdateDate slug="historia-espana" />
           <div style={styles.packagesGrid}>
             {paquetes.map((paquete) => (
               <article key={paquete.name} style={styles.packageCard}>

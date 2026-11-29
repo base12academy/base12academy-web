@@ -1,3 +1,4 @@
+import CourseUpdateDate from "@/components/CourseUpdateDate";
 import Image from "next/image";
 import Link from "next/link";
 import styles from "./page.module.css";
@@ -21,6 +22,7 @@ export default function MatematicasAplicadasLanding(){
         <h1>Matemáticas Aplicadas a las Ciencias Sociales II</h1>
         <p><strong>Las matemáticas que explican tu mundo.</strong> No te damos otro temario: te ayudamos a comprender y resolver los ejercicios que ya trabajas en clase, con procedimientos claros, práctica y entrenamiento para subir nota.</p>
         <div className={styles.price}>Desde <strong>199 €</strong> · pago único</div>
+        <CourseUpdateDate slug="matematicas-aplicadas-ccss" />
         <small>Curso completo desde 249 € · Estándar 299 € con entrenamiento PAU.</small>
         <div className={styles.heroActions}><a className={styles.primary} href="#modalidades">Empieza ahora</a><Link className={styles.outline} href="/dashboard/matematicas-aplicadas-ccss">Ver primera explicación</Link></div>
         <div className={styles.micro}><span>✓ 44 explicaciones</span><span>✓ Ejercicios y problemas</span><span>✓ PAU por modalidad</span></div>
