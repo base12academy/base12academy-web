@@ -1,5 +1,6 @@
 "use client";
 
+import CourseUpdateDate from "@/components/CourseUpdateDate";
 import { healthOppositions } from "@/lib/oppositions/health-catalog";
 import ClassAvailabilityRequestForm from "@/components/ClassAvailabilityRequestForm";
 import Image from "next/image";
@@ -1056,6 +1057,7 @@ export default function CourseCatalog({ purchaseOnlySlug, autoOpenPurchase = fal
                     <span>Certificado Base12</span>
                   </div>
                   <strong className="commercial-course-price">{plan.price}</strong>
+                  <CourseUpdateDate slug={publicSlugFor(course)} />
                   <div className="commercial-course-actions">
                     <a href="#course-checkout">Matricularme</a>
                     <a className="secondary" href="/dashboard/ofimatica?contenido=G01_V01">Probar la Unidad 1 gratis</a>
@@ -1168,6 +1170,9 @@ export default function CourseCatalog({ purchaseOnlySlug, autoOpenPurchase = fal
                 </div>
                 <strong>{plan.price}</strong>
               </div>
+              {course.family !== "Clases Online" && course.name !== "Competencias y Productividad Digital, Ofimática e IA" && (
+                <CourseUpdateDate slug={publicSlugFor(course)} />
+              )}
               <ul>
                 {plan.includes.map((item) => <li key={item}>{item}</li>)}
               </ul>

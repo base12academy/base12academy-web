@@ -1,4 +1,5 @@
-﻿import Link from "next/link";
+﻿import CourseUpdateDate from "@/components/CourseUpdateDate";
+import Link from "next/link";
 import Image from "next/image";
 import { tropaPlans, type TropaPlan, getTropaCatalogSlug } from "@/lib/tropa-commercial";
 import type { CourseSlug } from "@/lib/courses";
@@ -129,6 +130,7 @@ export function TropaLanding() {
           <div className={styles.sectionHeading}>
             <p className={styles.eyebrow}>Preparación psicotécnica</p>
             <h2>Tres planes para preparar las siete aptitudes</h2>
+            <CourseUpdateDate slug="tropa-y-marineria" />
           </div>
 
           <div className={`${styles.plans} ${styles.primaryPlans}`} aria-label="Planes de preparación de Tropa y Marinería">
@@ -203,6 +205,7 @@ export function TropaPlanPage({ plan }: { plan: TropaPlan }) {
           )}
           <p className={styles.intro}>{plan.description}</p>
           <Price plan={plan} />
+          {plan.kind !== "training" && <CourseUpdateDate slug="tropa-y-marineria" />}
           {plan.kind === "training" && (
             <>
               <div className={styles.trainingFacts} aria-label="Condiciones principales">
