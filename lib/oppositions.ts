@@ -48,6 +48,8 @@ export type OppositionPublication = {
   change_summary: string;
   relevance: "informativa" | "relevante" | "critica";
   detected_at: string;
+  event_date: string | null;
+  event_title: string | null;
 };
 
 export const territoryPages = [
@@ -196,7 +198,7 @@ export const getOppositionCall = cache(async (slug: string) => {
     const { data: publications, error: publicationsError } = await supabase
       .from("opposition_publications")
       .select(
-        "id,external_id,publication_type,publication_date,bulletin_name,bulletin_identifier,official_url,official_pdf_url,change_summary,relevance,detected_at"
+        "id,external_id,publication_type,publication_date,bulletin_name,bulletin_identifier,official_url,official_pdf_url,change_summary,relevance,detected_at,event_date,event_title"
       )
       .eq("call_id", call.id)
       .order("publication_date", { ascending: true })

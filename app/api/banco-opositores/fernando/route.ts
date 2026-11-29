@@ -1,5 +1,6 @@
 import { NextResponse } from "next/server";
-import { type OppositionCall } from "@/lib/oppositions";
+import { publicCallFields, type OppositionCall } from "@/lib/oppositions";
+import { oppositionTerritories } from "@/lib/opposition-geography";
 import { getSupabase } from "@/lib/supabase/server";
 
 export const dynamic = "force-dynamic";
@@ -32,6 +33,40 @@ function sharedWords(left: Set<string>, right: Set<string>) {
   return [...left].filter((word) => right.has(word));
 }
 
+function resolveScope(territory: string) {
+  const query = normalize(territory);
+  for (const [name, provinces] of oppositionTerritories) {
+    if (normalize(name) === query) return { column: "territory", names: [name] };
+    for (const province of provinces.split("|").filter(Boolean)) {
+      const aliases = province.split("/");
+      if (aliases.some((alias) => normalize(alias) === query)) {
+        return { column: "province", names: aliases };
+      }
+    }
+  }
+  if (query === "espana" || query === "estado") return { column: "territory", names: ["España", "Estado"] };
+  return null;
+}
+
+async function findCandidates(goalTokens: Set<string>, scope: ReturnType<typeof resolveScope>) {
+  const searchTerms = [...goalTokens].slice(0, 12);
+  if (!searchTerms.length) return [];
+  const supabase = getSupabase();
+  const result = scope
+    ? await supabase.from("opposition_calls")
+        .select(publicCallFields)
+        .eq("active", true)
+        .in(scope.column, scope.names)
+        .or(searchTerms.flatMap((term) => ["title", "organisation", "specialty"]
+          .map((column) => `${column}.ilike.%${term}%`)).join(","))
+        .order("publication_date", { ascending: false })
+        .order("id")
+        .limit(120)
+    : await supabase.rpc("opposition_orientation_candidates", { search_terms: searchTerms });
+  if (result.error) throw result.error;
+  return (result.data ?? []) as unknown as OppositionCall[];
+}
+
 export async function POST(request: Request) {
   try {
     const body = (await request.json()) as {
@@ -52,23 +87,19 @@ export async function POST(request: Request) {
     }
 
     const goalTokens = tokens(preparation);
-    const supabase = getSupabase();
-    const { data, error } = goalTokens.size
-      ? await supabase.rpc("opposition_orientation_candidates", { search_terms: [...goalTokens].slice(0, 12) })
-      : { data: [], error: null };
-    if (error) throw error;
+    const scope = territory ? resolveScope(territory) : null;
+    const candidates = await findCandidates(goalTokens, scope);
     const normalizedTerritory = normalize(territory);
     const normalizedGroup = normalize(group);
 
-    const ranked = ((data ?? []) as unknown as OppositionCall[])
+    const ranked = candidates
       .map((call) => {
         const callTokens = tokens(
           [call.title, call.specialty, call.organisation, call.administration].filter(Boolean).join(" ")
         );
         const shared = sharedWords(goalTokens, callTokens);
-        const sameTerritory = Boolean(
-          normalizedTerritory && normalize([call.territory, call.province, call.locality].filter(Boolean).join(" ")).includes(normalizedTerritory)
-        );
+        const sameTerritory = Boolean(scope || (normalizedTerritory
+          && [call.territory, call.province, call.locality].some((value) => value && normalize(value) === normalizedTerritory)));
         const sameGroup = Boolean(
           normalizedGroup && normalize(call.group_category ?? "") === normalizedGroup
         );
@@ -80,8 +111,9 @@ export async function POST(request: Request) {
           shared.length ? null : "Coincide con términos relacionados con la preparación",
         ].filter(Boolean) as string[];
 
-        return { call, score, reasons, termMatches: shared.length };
-      });
+        return { call, score, reasons, sameTerritory, termMatches: shared.length };
+      })
+      .filter((item) => !territory || item.sameTerritory);
 
     const completeMatches = goalTokens.size > 1
       ? ranked.filter((item) => item.termMatches === goalTokens.size)

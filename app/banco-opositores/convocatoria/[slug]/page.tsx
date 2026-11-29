@@ -41,6 +41,12 @@ export default async function OppositionDetailPage({ params }: Props) {
   const registration = applicationStatus(call);
   const courseHref = call.base12_course_slug === "tropa-y-marineria" ? "/tropa-y-marineria" : "/cursos";
 
+  const publishedExams = publications.filter(({ event_date }) => event_date !== null);
+
+  const hasSeparateExamDate = call.exam_date
+    ? !publishedExams.some(({ event_date }) => event_date === call.exam_date)
+    : publishedExams.length === 0;
+
   const facts = [
     ["Identificador oficial de la convocatoria", call.official_call_identifier],
     ["Autoridad de referencia", call.official_call_identifier_authority],
@@ -55,7 +61,7 @@ export default async function OppositionDetailPage({ params }: Props) {
     ["Inicio del plazo", call.application_start ? formatOfficialDate(call.application_start) : null],
     ["Fin del plazo", call.application_end ? formatOfficialDate(call.application_end) : null],
     ["Plazo según la publicación", officialDetails?.applicationPeriod],
-    ["Fecha de examen", call.exam_date ? formatOfficialDate(call.exam_date) : null],
+    ...(hasSeparateExamDate ? [["Fecha de examen", call.exam_date ? formatOfficialDate(call.exam_date) : null]] as const : []),
     ["Órgano convocante", organisation],
     ["Administración", call.administration],
     ["Territorio", [call.territory, call.province, call.locality].filter(Boolean).join(" · ")],
@@ -97,6 +103,20 @@ export default async function OppositionDetailPage({ params }: Props) {
               <h2>Datos de la convocatoria</h2>
               <dl className={styles.factGrid}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{missingOfficialValue(value)}</dd></div>)}</dl>
             </section>
+
+            {publishedExams.length > 0 && <section className={styles.detailCard}>
+              <h2>Exámenes con publicación oficial</h2>
+              <ul>
+                {publishedExams.map((publication) => (
+                  <li key={publication.id}>
+                    <time dateTime={publication.event_date ?? undefined}>{formatOfficialDate(publication.event_date)}</time>
+                    {" · "}<a href={publication.official_url} target="_blank" rel="noopener noreferrer">
+                      {publication.event_title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>}
 
             <section className={styles.detailCard}>
               <h2>Orientación para la inscripción</h2>
