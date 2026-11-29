@@ -102,3 +102,14 @@ La prueba autenticada 26114 consultó las rutas oficiales desde la misma funció
 | Málaga | El sumario devolvió HTTP 403 con HTML de verificación. | Canal oficial para captura automatizada. |
 
 Cobertura confirmada de 19 de 19 fuentes autonómicas y 36 de 43 provinciales, además del BOE. La última ejecución del BOE consultada detectó 28 publicaciones y encoló cero alertas. No se ha promovido el despliegue a producción. El cotejo de fusión local contra la base `03313d2` no detectó conflictos y el resultado solo afecta al Banco de Opositores.
+
+## Prueba de correo y nuevas rutas oficiales
+
+La [compilación aislada de Vercel](https://vercel.com/base12academys-projects/base12academy-web/CsKeggjyvhhRQQmeeMgk637eBwyd) utilizó el remitente y la clave de envío configurados en Preview. El único destinatario fue [`delivered@resend.dev`, el simulador oficial del proveedor](https://resend.com/changelog/sending-test-emails). Resend aceptó el mensaje sintético y devolvió el identificador `01a226ce-823f-7edf-9f14-bf4ee668ecd6`. La consulta posterior del estado devolvió HTTP 401 con la misma clave. El panel de Resend requiere iniciar sesión para comprobar el evento final.
+
+El mensaje no contenía datos de usuarios ni de convocatorias. La prueba no creó suscriptores ni alertas. Se retiró el código de prueba de la rama temporal.
+
+- **Ciudad Real.** La dirección `bop.sede.dipucr.es`, citada en el decreto de creación, no resolvió desde Supabase. La sede provincial y su buscador de documentación devolvieron HTTP 200. Sus enlaces al boletín apuntan al índice que ya falla en la comprobación del certificado o a la dirección antigua. El buscador devuelve documentación administrativa, sin un índice de ediciones.
+- **Jaén.** El capturador agotó el tiempo de espera tanto desde París como desde Zúrich. Las cabeceras de respuesta confirmaron ambas regiones. La misma función, ejecutada desde París, verificó cinco anuncios de Salamanca como control.
+
+La cobertura automatizada sigue en 55 de 62 fuentes territoriales, además del BOE. Los siete boletines pendientes siguen inactivos y este tramo no se publicó en producción.
