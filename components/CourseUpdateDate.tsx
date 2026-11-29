@@ -15,8 +15,21 @@ export default function CourseUpdateDate({ slug }: { slug: string }) {
   const date = Object.hasOwn(updatesByCourse, slug) ? updatesByCourse[slug] : initialUpdate;
 
   return (
-    <small style={{ display: "block", marginBlock: "0.5rem", fontSize: "0.875rem" }}>
-      Última actualización del curso · <time dateTime={date}>{dateFormat.format(new Date(date))}</time>
-    </small>
+    <span style={{
+      display: "block",
+      width: "fit-content",
+      maxWidth: "100%",
+      boxSizing: "border-box",
+      marginBlock: "0.75rem",
+      padding: "0.5rem 0.8rem",
+      borderInlineStart: "4px solid #197258",
+      borderRadius: "4px",
+      backgroundColor: "#eaf6f0",
+      color: "#173f34",
+      fontSize: "1rem",
+      lineHeight: 1.5,
+    }}>
+      Última actualización del curso · <time dateTime={date} style={{ fontWeight: 700 }}>{dateFormat.format(new Date(date))}</time>
+    </span>
   );
 }
