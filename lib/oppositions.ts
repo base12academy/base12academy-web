@@ -1,5 +1,6 @@
 import { getSupabase } from "@/lib/supabase/server";
 import { cache } from "react";
+import { madridDate } from "./opposition-geography";
 import { detailsFromParagraphs } from "./boe-details";
 import { getBoeOfficialDetails } from "./boe-official";
 
@@ -7,6 +8,8 @@ export type OppositionCall = {
   id: string;
   source_id: string;
   source_external_id: string;
+  official_call_identifier: string | null;
+  official_call_identifier_authority: string | null;
   slug: string;
   title: string;
   summary: string | null;
@@ -45,6 +48,8 @@ export type OppositionPublication = {
   change_summary: string;
   relevance: "informativa" | "relevante" | "critica";
   detected_at: string;
+  event_date: string | null;
+  event_title: string | null;
 };
 
 export const territoryPages = [
@@ -62,6 +67,8 @@ export const publicCallFields = [
   "id",
   "source_id",
   "source_external_id",
+  "official_call_identifier",
+  "official_call_identifier_authority",
   "slug",
   "title",
   "summary",
@@ -100,6 +107,9 @@ export function formatOfficialDate(value: string | null) {
 }
 
 export function applicationStatus(call: OppositionCall) {
+  if (call.status === "anulada") return { label: "Convocatoria anulada", tone: "closed" as const };
+  if (call.status === "cerrada") return { label: "Inscripción cerrada", tone: "closed" as const };
+
   if (!call.application_start || !call.application_end) {
     return {
       label: "Plazo no indicado",
@@ -107,12 +117,9 @@ export function applicationStatus(call: OppositionCall) {
     };
   }
 
-  const now = new Date();
-  const start = new Date(`${call.application_start}T00:00:00+01:00`);
-  const end = new Date(`${call.application_end}T23:59:59+01:00`);
-
-  if (now < start) return { label: "Próxima apertura", tone: "next" as const };
-  if (now > end) return { label: "Inscripción cerrada", tone: "closed" as const };
+  const today = madridDate();
+  if (today < call.application_start) return { label: "Próxima apertura", tone: "next" as const };
+  if (today > call.application_end) return { label: "Inscripción cerrada", tone: "closed" as const };
   return { label: "Inscripción abierta", tone: "open" as const };
 }
 
@@ -163,9 +170,27 @@ export const getOppositionCall = cache(async (slug: string) => {
       .maybeSingle();
 
     if (error) throw error;
-    if (!data) return null;
-
-    const call = data as unknown as OppositionCall;
+    let call = data as unknown as OppositionCall | null;
+    if (!call) {
+      const reference = slug.match(/\b(boe-a-20\d{2}-\d+)$/i)?.[1]?.toUpperCase();
+      if (!reference) return null;
+      const { data: publication, error: publicationError } = await supabase
+        .from("opposition_publications")
+        .select("call_id")
+        .eq("external_id", reference)
+        .maybeSingle();
+      if (publicationError) throw publicationError;
+      if (!publication?.call_id) return null;
+      const { data: canonical, error: canonicalError } = await supabase
+        .from("opposition_calls")
+        .select(publicCallFields)
+        .eq("id", publication.call_id)
+        .eq("active", true)
+        .maybeSingle();
+      if (canonicalError) throw canonicalError;
+      if (!canonical) return null;
+      call = canonical as unknown as OppositionCall;
+    }
     const officialDetails = call.summary
       ? detailsFromParagraphs(call.summary.split(/\n\s*\n/))
       : await getBoeOfficialDetails(call.source_external_id).catch(() => null);
@@ -173,9 +198,9 @@ export const getOppositionCall = cache(async (slug: string) => {
     const { data: publications, error: publicationsError } = await supabase
       .from("opposition_publications")
       .select(
-        "id,external_id,publication_type,publication_date,bulletin_name,bulletin_identifier,official_url,official_pdf_url,change_summary,relevance,detected_at"
+        "id,external_id,publication_type,publication_date,bulletin_name,bulletin_identifier,official_url,official_pdf_url,change_summary,relevance,detected_at,event_date,event_title"
       )
-      .eq("call_id", (data as unknown as { id: string }).id)
+      .eq("call_id", call.id)
       .order("publication_date", { ascending: true })
       .order("detected_at", { ascending: true });
 

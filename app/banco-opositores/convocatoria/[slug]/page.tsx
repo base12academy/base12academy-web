@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import Image from "next/image";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import OppositionDetailActions from "@/components/banco-opositores/OppositionDetailActions";
 import { boeOrganisation } from "@/lib/boe-details";
 import {
@@ -26,7 +26,7 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
   return {
     title: `${title} | Banco de Opositores`,
     description: description.slice(0, 158),
-    alternates: { canonical: `/banco-opositores/convocatoria/${slug}` },
+    alternates: { canonical: `/banco-opositores/convocatoria/${result.call.slug}` },
     openGraph: { title, description: description.slice(0, 158), type: "article" },
   };
 }
@@ -36,23 +36,32 @@ export default async function OppositionDetailPage({ params }: Props) {
   const result = await getOppositionCall(slug);
   if (!result) notFound();
   const { call, publications, officialDetails } = result;
+  if (call.slug !== slug) permanentRedirect(`/banco-opositores/convocatoria/${call.slug}`);
   const organisation = boeOrganisation(call.title, call.organisation);
   const registration = applicationStatus(call);
   const courseHref = call.base12_course_slug === "tropa-y-marineria" ? "/tropa-y-marineria" : "/cursos";
 
+  const publishedExams = publications.filter(({ event_date }) => event_date !== null);
+
+  const hasSeparateExamDate = call.exam_date
+    ? !publishedExams.some(({ event_date }) => event_date === call.exam_date)
+    : publishedExams.length === 0;
+
   const facts = [
-    ["Referencia oficial", call.source_external_id],
+    ["Identificador oficial de la convocatoria", call.official_call_identifier],
+    ["Autoridad de referencia", call.official_call_identifier_authority],
+    ["Referencia de la publicación", call.source_external_id],
     ["Plazas", call.vacancies],
     ["Grupo / categoría", call.group_category || officialDetails?.category],
     ["Especialidad", officialDetails?.specialty || call.specialty],
     ["Identificador de la plaza", officialDetails?.positionId],
-    ["Titulación requerida", null],
+    ["Titulación requerida", officialDetails?.education],
     ["Sistema de acceso", call.access_system],
     ["Fecha de publicación", formatOfficialDate(call.publication_date)],
     ["Inicio del plazo", call.application_start ? formatOfficialDate(call.application_start) : null],
     ["Fin del plazo", call.application_end ? formatOfficialDate(call.application_end) : null],
     ["Plazo según la publicación", officialDetails?.applicationPeriod],
-    ["Fecha de examen", call.exam_date ? formatOfficialDate(call.exam_date) : null],
+    ...(hasSeparateExamDate ? [["Fecha de examen", call.exam_date ? formatOfficialDate(call.exam_date) : null]] as const : []),
     ["Órgano convocante", organisation],
     ["Administración", call.administration],
     ["Territorio", [call.territory, call.province, call.locality].filter(Boolean).join(" · ")],
@@ -93,6 +102,35 @@ export default async function OppositionDetailPage({ params }: Props) {
             <section className={styles.detailCard}>
               <h2>Datos de la convocatoria</h2>
               <dl className={styles.factGrid}>{facts.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{missingOfficialValue(value)}</dd></div>)}</dl>
+            </section>
+
+            {publishedExams.length > 0 && <section className={styles.detailCard}>
+              <h2>Exámenes con publicación oficial</h2>
+              <ul>
+                {publishedExams.map((publication) => (
+                  <li key={publication.id}>
+                    <time dateTime={publication.event_date ?? undefined}>{formatOfficialDate(publication.event_date)}</time>
+                    {" · "}<a href={publication.official_url} target="_blank" rel="noopener noreferrer">
+                      {publication.event_title}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </section>}
+
+            <section className={styles.detailCard}>
+              <h2>Orientación para la inscripción</h2>
+              <p>Realiza los trámites personalmente ante el organismo convocante. Base12 Academy informa y orienta; no presenta solicitudes ni gestiona pagos.</p>
+              <dl className={styles.factGrid}>{[
+                ["Tasas de examen", officialDetails?.fees],
+                ["Exenciones y bonificaciones", officialDetails?.exemptions],
+                ["Documentación", officialDetails?.documentation],
+                ["Procedimiento de pago", officialDetails?.payment],
+              ].map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{missingOfficialValue(value)}</dd></div>)}</dl>
+              <ol><li>Consulta las bases completas y sus rectificaciones.</li><li>Comprueba los requisitos, el plazo y la documentación.</li><li>Accede al procedimiento oficial y abona las tasas si corresponde.</li><li>Firma y registra la solicitud según las bases. Conserva el justificante.</li><li>Consulta las listas de admisión y los plazos de subsanación.</li></ol>
+              <p>Los extractos pueden ser incompletos. No sustituyen las bases oficiales.</p>
+              <a href={call.official_url} target="_blank" rel="noopener noreferrer">Consultar publicación oficial ↗</a>
+              {call.application_url && <p><a href={call.application_url} target="_blank" rel="noopener noreferrer">Acceder a la inscripción oficial ↗</a></p>}
             </section>
 
             {officialDetails && <section className={styles.detailCard}>
