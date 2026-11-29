@@ -47,3 +47,13 @@ En pg_net, el RSS alternativo de Valladolid agotó 25 segundos, el PDF de Cuenca
 Las solicitudes 26094–26100 desde Supabase reprodujeron los errores de las siete rutas. Con el cliente HTTP privado y un plazo de 25 segundos, el documento 7914840 del anuncio 3838 de Ciudad Real devolvió HTTP 200, 685793 bytes, cabecera PDF y marcador de fin. Dos descargas devolvieron la misma huella SHA-256 `31c11358025e5f5c90c732f4de0ae5dfff4bd7903e8f5bb180f678d36fa77f17`. El acceso al sumario fechado del 27 de noviembre con ese cliente falló en OpenSSL. Sigue pendiente descubrir automáticamente los anuncios de cada nueva edición y probar su inserción idempotente.
 
 Supabase confirmó RLS habilitada en las tablas de convocatorias, publicaciones, suscriptores, alertas, notificaciones y bandeja territorial. Las cuatro últimas carecían de políticas de acceso por filas. Las dos primeras tenían sus políticas de lectura pública. Esta consulta revisó el catálogo de políticas, sin acceder a datos de suscriptores.
+
+## Universidad de Jaén · correcciones publicadas el 28 de noviembre
+
+La universidad publicó tres correcciones en el mismo boletín. Se cotejaron el órgano, la fecha de la resolución original, la categoría y el turno en ambos documentos de cada par. La comprobación del vínculo existente en la base queda pendiente.
+
+| Especialidad | Corrección | Convocatoria |
+| --- | --- | --- |
+| Prevención de Riesgos Laborales, Medioambiente y Sostenibilidad | [BOE-A-2026-25062](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25062) | [BOE-A-2026-20204](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-20204) |
+| Conserjería | [BOE-A-2026-25063](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25063) | [BOE-A-2026-14535](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-14535) |
+| Laboratorio | [BOE-A-2026-25064](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25064) | [BOE-A-2026-15345](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-15345) |
