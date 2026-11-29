@@ -35,3 +35,9 @@ La cifra de 1.570 publicaciones queda pendiente de cotejar en la base. El conteo
 El editor SQL del proyecto confirmó 19 fuentes autonómicas activas, 36 provinciales activas, siete provinciales inactivas y el BOE activo. Se ejecutó el SQL de la migración de Almería y se verificaron los edictos 1931-2026 y 2592-2026 en BOE-A-2026-17781. El registro de notificaciones devolvió cero para cada una de las cuatro publicaciones de la ficha.
 
 Las peticiones HTTPS 26031–26037 enviadas por pg_net devolvieron HTML de verificación en lugar de RSS para Bizkaia, tiempo de espera de 20 segundos para Burgos, Jaén y Valladolid, error de conexión SSL para Ciudad Real y HTTP 403 para Cuenca y Málaga. Las siete fuentes siguen inactivas. Estas pruebas corresponden a pg_net y a las rutas consultadas.
+
+## Ingestión y alcance del histórico
+
+La ejecución programada del BOE del 28 de noviembre a las 17:20 UTC terminó con éxito, detectó 28 publicaciones y encoló cero avisos. La base contiene 2.857 publicaciones estatales, 126 autonómicas y 9 provinciales. De las estatales, 202 están asociadas a fichas activas sin identificador canónico: 127 convocatorias, 44 modificaciones, 28 listas y 3 cambios de plazo. Este recuento no identifica por sí solo el lote histórico de 1.570.
+
+En pg_net, el RSS alternativo de Valladolid agotó 25 segundos, el PDF de Cuenca devolvió 403 y el PDF de Bizkaia devolvió HTML. El servidor documental de Ciudad Real en el puerto 4443 respondió HTTP 200 y cabecera PDF para el anuncio 3838, pero pg_net mostró solo 79 caracteres al leer el binario como texto. Falta recuperar y validar el documento con transporte binario, además de automatizar la lectura del índice. Ninguna de estas pruebas creó publicaciones ni alertas.
