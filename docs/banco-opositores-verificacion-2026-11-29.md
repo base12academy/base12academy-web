@@ -29,3 +29,9 @@ En las siete fuentes falta repetir la captura desde el entorno programado y comp
 La ficha pública de BOE-A-2026-17781 mostraba el extracto del BOE y el examen, pero faltaban dos entradas en su historial. La migración adjunta enlaza, por su referencia oficial, las [bases específicas de Administrativo/a del turno libre](https://app.dipalme.org/bop/services/manager/edicto/2026/1931/anuncio.pdf) y la [lista provisional](https://app.dipalme.org/bop/services/manager/edicto/2026/2592/anuncio.pdf). Ambas corresponden al perfil de cuatro plazas dentro del anuncio conjunto. La migración se ha preparado en la rama y está pendiente de aplicar y comprobar en Supabase. Si ya existe alguna de esas referencias vinculada a otra ficha, la migración falla y conserva el vínculo existente para revisión.
 
 La cifra de 1.570 publicaciones queda pendiente de cotejar en la base. El conteo debe distinguir documentos oficiales de fichas, comparar cada referencia dentro de su fuente y conservar los avisos sin relación demostrada. Quedan pendientes los permisos efectivos de la base, la entrega de alertas con destinatarios de prueba y las ejecuciones recientes del BOE y del capturador territorial.
+
+## Comprobación posterior desde el proyecto Base 12 Academy
+
+El editor SQL del proyecto confirmó 19 fuentes autonómicas activas, 36 provinciales activas, siete provinciales inactivas y el BOE activo. Se ejecutó el SQL de la migración de Almería y se verificaron los edictos 1931-2026 y 2592-2026 en BOE-A-2026-17781. El registro de notificaciones devolvió cero para cada una de las cuatro publicaciones de la ficha.
+
+Las peticiones HTTPS 26031–26037 enviadas por pg_net devolvieron HTML de verificación en lugar de RSS para Bizkaia, tiempo de espera de 20 segundos para Burgos, Jaén y Valladolid, error de conexión SSL para Ciudad Real y HTTP 403 para Cuenca y Málaga. Las siete fuentes siguen inactivas. Estas pruebas corresponden a pg_net y a las rutas consultadas.
