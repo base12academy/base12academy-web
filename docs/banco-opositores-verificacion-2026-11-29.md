@@ -1,0 +1,31 @@
+# Verificación del Banco de Opositores · 29 de noviembre de 2026
+
+El PR [#39](https://github.com/base12academy/base12academy-web/pull/39) continúa en borrador desde `banco-opositores-orientacion-fase1`. Supabase respondió `You do not have permission to perform this action` al consultar el proyecto, las migraciones y las funciones. El panel web devolvió la sesión a la lista de organizaciones. Queda pendiente el contraste con la base real y la prueba de las tareas programadas. Producción sigue con su despliegue anterior.
+
+## Vista previa
+
+- [Compilación inicial](https://vercel.com/base12academys-projects/base12academy-web/D8L35rN4ZpYvXynAGycxxfEWDZEQ). Seleccionar diciembre de 2026 y pasar por Todos, Andalucía, Madrid y España conservó el mes. El examen del 17 de diciembre a las 12:00 en el Pabellón Moisés Ruiz solo apareció en Todos y Andalucía. [PDF oficial](https://app.dipalme.org/bop/services/manager/edicto/2026/3351/anuncio.pdf).
+- El comparador permitió añadir tres convocatorias y bloqueó una cuarta hasta retirar una. La página de gestión de alertas sin enlace privado pidió el enlace de gestión. La prueba no creó alertas ni envió correos o mensajes.
+- La ficha de Almería mostró la fecha, la hora, el lugar y el enlace a la publicación oficial en su nueva sección de exámenes. Fernando devolvió coincidencias de Lucena al limitar la búsqueda a Andalucía.
+- En la [vista previa de las correcciones](https://vercel.com/base12academys-projects/base12academy-web/FvZcBiX311SaJvyyDZU5TR46cTvg), «Administrativo» con «Andalucia» devolvió cinco coincidencias de Andalucía. Los filtros Publicada, Listas publicadas y Examen convocado mostraron registros del estado seleccionado. Se repitió la prueba del cambio a Madrid y diciembre se mantuvo sin el examen de Almería.
+- Pasaron las 28 pruebas existentes de lectura de boletines y datos del BOE.
+
+## Fuentes provinciales pendientes
+
+| Fuente | Resultado observado | Comprobación pendiente |
+| --- | --- | --- |
+| [Bizkaia](https://www.bizkaia.eus/es/-/bob-canal-noticias-rss) | La Diputación anuncia un RSS. El enlace anunciado usa HTTP y la consulta HTTPS no devolvió contenido verificable. El portal ofrece PDF individuales de la edición 226 del 24 de noviembre. | Verificar el RSS por HTTPS o el sumario oficial, y cotejar sus referencias con los PDF. |
+| [Burgos](https://bopbur.diputaciondeburgos.es/search) | La ruta oficial de búsqueda agotó el tiempo de consulta y el navegador informó de incompatibilidad TLS. Hay páginas oficiales de ediciones archivadas. | Localizar una ruta HTTPS para una edición reciente y cotejar sus documentos. |
+| [Ciudad Real](https://bop.dipucr.es/bop/2026/11/27) | Sumario oficial n.º 230 del 27 de noviembre. El anuncio 3838 enlaza al [documento del boletín](https://se1.dipucr.es:4443/SIGEM_BuscadorDocsWeb/getDocument.do?entidad=005&doc=7914840). | Verificar que el lector descarga y valida los documentos del servidor oficial en el puerto 4443. |
+| [Cuenca](https://www.dipucuenca.es/boletin1) | La ruta antigua devolvió «No encontrado». El archivo actual mostró la edición n.º 136 del 27 de noviembre y su [PDF firmado](https://www.dipucuenca.es/documents/34525/6c7db840-434b-e646-3e01-64a7bafce605?t=1795766779647). | Cotejar el detalle de los anuncios con el PDF firmado y probar la extracción. |
+| [Jaén](https://bop.dipujaen.es/bop/27-11-2026) | El navegador mostró la edición n.º 231 del 27 de noviembre, con sumario y edictos oficiales. En el trabajo anterior, dos rutas agotaron el tiempo de conexión desde Supabase. | Verificar acceso de la función territorial al sumario y a los documentos firmados. |
+| [Málaga](https://www.bopmalaga.es/sumario.php?fecha=27-11-2026) | La consulta del sumario devolvió una pantalla de verificación antibots y la portada devolvió 403. | Identificar un acceso oficial apto para lectura automatizada. |
+| [Valladolid](https://bop.sede.diputaciondevalladolid.es/ultimobop) | La sede mostró la edición 2026/228 del 27 de noviembre, con [sumario firmado](https://bop.sede.diputaciondevalladolid.es/boletines/2026/noviembre/27/BOPVA-S-2026-228.pdf). El RSS oficial de último boletín devolvió un canal sin elementos. | Validar la captura por la página del último boletín y cotejar los PDF de sus anuncios. |
+
+En las siete fuentes falta repetir la captura desde el entorno programado y comparar las claves `(source_id, external_id)` entre ambas ejecuciones. El acceso desde un navegador queda documentado como evidencia de origen.
+
+## Histórico y comprobaciones de Supabase
+
+La ficha pública de BOE-A-2026-17781 mostraba el extracto del BOE y el examen, pero faltaban dos entradas en su historial. La migración adjunta enlaza, por su referencia oficial, las [bases específicas de Administrativo/a del turno libre](https://app.dipalme.org/bop/services/manager/edicto/2026/1931/anuncio.pdf) y la [lista provisional](https://app.dipalme.org/bop/services/manager/edicto/2026/2592/anuncio.pdf). Ambas corresponden al perfil de cuatro plazas dentro del anuncio conjunto. La migración se ha preparado en la rama y está pendiente de aplicar y comprobar en Supabase. Si ya existe alguna de esas referencias vinculada a otra ficha, la migración falla y conserva el vínculo existente para revisión.
+
+La cifra de 1.570 publicaciones queda pendiente de cotejar en la base. El conteo debe distinguir documentos oficiales de fichas, comparar cada referencia dentro de su fuente y conservar los avisos sin relación demostrada. Quedan pendientes los permisos efectivos de la base, la entrega de alertas con destinatarios de prueba y las ejecuciones recientes del BOE y del capturador territorial.
