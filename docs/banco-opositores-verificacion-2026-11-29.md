@@ -57,3 +57,48 @@ La universidad publicó tres correcciones en el mismo boletín. Se cotejaron el 
 | Prevención de Riesgos Laborales, Medioambiente y Sostenibilidad | [BOE-A-2026-25062](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25062) | [BOE-A-2026-20204](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-20204) |
 | Conserjería | [BOE-A-2026-25063](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25063) | [BOE-A-2026-14535](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-14535) |
 | Laboratorio | [BOE-A-2026-25064](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-25064) | [BOE-A-2026-15345](https://www.boe.es/buscar/doc.php?id=BOE-A-2026-15345) |
+
+## Continuación desde la cuenta con acceso a los tres servicios
+
+El conector de Supabase permitió leer y aplicar las migraciones en `kishrzopzlmhgyxixefx`. GitHub permitió leer y actualizar la rama del PR #39. Chrome abrió el [despliegue de Vercel en estado Ready](https://vercel.com/base12academys-projects/base12academy-web/CuFCozdHcADDBttaG1ckGm4QX8qH) y las fichas recuperadas de [Conserjería](https://base12academy-20v52fss4-base12academys-projects.vercel.app/banco-opositores/convocatoria/boe-a-2026-14535) y [Laboratorio](https://base12academy-20v52fss4-base12academys-projects.vercel.app/banco-opositores/convocatoria/boe-a-2026-15345). Sus historiales mostraron las rectificaciones y los enlaces al BOE.
+
+La migración de Jaén seguía pendiente. Supabase mostró tres rectificaciones registradas como fichas independientes y dos convocatorias originales ausentes. Se recuperaron los originales y se verificaron los tres vínculos de la tabla anterior. Los cinco documentos afectados tienen cero entradas en el registro de notificaciones.
+
+### Cotejo histórico
+
+El recuento del 27 de noviembre era de **1.570 fichas y 1.588 publicaciones**. Consultar ambas tablas por fecha de creación hasta las 17:40:08, hora peninsular, reproduce el recuento. El índice local por fecha de publicación del 25 de agosto al 24 de octubre comprende 1.656 referencias BOE distintas, todas presentes en su fuente en Supabase. Son dos cortes diferentes.
+
+Tras el cotejo, 1.422 fichas del recuento original siguen activas. Todas tienen referencia canónica, organismo y resumen. Los 1.588 documentos conservan una ficha vinculada. La comprobación por fuente y referencia no encontró claves duplicadas. Quedan 614 fichas activas sin número de plazas consignado. Se completaron las diez cuyo sumario indica literalmente una plaza.
+
+| Aviso | Convocatoria matriz |
+| --- | --- |
+| BOE-A-2026-19071 | BOE-A-2026-10452 |
+| BOE-A-2026-19132 | BOE-A-2026-16382 |
+| BOE-A-2026-19134 | BOE-A-2025-27053 |
+| BOE-A-2026-19135 | BOE-A-2025-27056 |
+| BOE-A-2026-21381 | BOE-A-2026-16617 |
+| BOE-A-2026-21973 | BOE-A-2026-21700 |
+
+Se recuperaron tres originales ausentes y la lista provisional BOE-A-2026-16387. Las publicaciones incorporadas o reenlazadas en este lote tienen cero entradas en el registro de notificaciones.
+
+### Permisos y alertas
+
+Se verificaron los privilegios efectivos de `anon`, `authenticated` y `service_role`. Los permisos de cliente incluían `TRUNCATE`, que no se rige por RLS. La migración retiró los permisos de escritura y de mantenimiento del catálogo a los roles de cliente y el acceso directo a suscriptores, alertas y notificaciones. La lectura pública de convocatorias y publicaciones y los permisos del servidor se conservan.
+
+Se ejecutaron los handlers de alta, consulta y gestión de alertas con identidades, base de datos y correo simulados. Se comprobaron el consentimiento, el correo verificado, la generación y comprobación del token, la pausa, la reactivación y el aislamiento entre suscriptores. No hubo tráfico al proveedor ni destinatarios reales. Queda pendiente comprobar un envío con un canal de pruebas aislado.
+
+### Prueba desde el capturador territorial
+
+La prueba autenticada 26114 consultó las rutas oficiales desde la misma función de Supabase que ejecuta la captura. Solo leyó las respuestas. Tras la prueba se restauró el código del capturador y Salamanca devolvió cinco anuncios verificados de la edición del 27 de noviembre en la solicitud 26116.
+
+| Fuente | Resultado desde la función | Pendiente |
+| --- | --- | --- |
+| Ciudad Real | El PDF de referencia devolvió HTTP 200 y cabecera PDF. El índice fechado falló con `invalid peer certificate: UnknownIssuer`. | Un índice oficial accesible con cadena TLS válida, extracción de referencias y doble ejecución. |
+| Cuenca | El PDF firmado devolvió HTTP 403 con HTML de verificación. | Acceso automatizado oficial al índice y documentos. |
+| Valladolid | El sumario PDF agotó el tiempo de espera. | Lectura del sumario desde el capturador. |
+| Bizkaia | La página oficial que anuncia el RSS devolvió HTML de verificación. | RSS o sumario oficial legible desde el capturador. |
+| Burgos | La consulta de una edición archivada agotó el tiempo de espera. | Índice reciente accesible por HTTPS. |
+| Jaén | La descarga alternativa desde la hemeroteca agotó el tiempo de espera. | Lectura del sumario y PDF de una edición reciente desde el capturador. |
+| Málaga | El sumario devolvió HTTP 403 con HTML de verificación. | Canal oficial para captura automatizada. |
+
+Cobertura confirmada de 19 de 19 fuentes autonómicas y 36 de 43 provinciales, además del BOE. La última ejecución del BOE consultada detectó 28 publicaciones y encoló cero alertas. No se ha promovido el despliegue a producción. El cotejo de fusión local contra la base `03313d2` no detectó conflictos y el resultado solo afecta al Banco de Opositores.
