@@ -2,6 +2,8 @@ import type { MetadataRoute } from "next";
 import { getSupabase } from "@/lib/supabase/server";
 import { territoryPages } from "@/lib/oppositions";
 
+export const dynamic = "force-dynamic";
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://base12academy.es").replace(/\/$/, "");
   const staticRoutes: MetadataRoute.Sitemap = [

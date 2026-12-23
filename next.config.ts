@@ -4,6 +4,7 @@ const TRAINING_HOST = "training.base12academy.es";
 const trainingHost = [{ type: "host" as const, value: TRAINING_HOST }];
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   turbopack: {
     root: process.cwd(),
   },
