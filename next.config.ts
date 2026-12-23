@@ -2,9 +2,20 @@ import type { NextConfig } from "next";
 
 const TRAINING_HOST = "training.base12academy.es";
 const trainingHost = [{ type: "host" as const, value: TRAINING_HOST }];
+const lowMemoryBuild = process.env.BASE12_BUILD_LOW_MEMORY === "1";
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  experimental: lowMemoryBuild
+    ? {
+        cpus: 1,
+        staticGenerationMaxConcurrency: 1,
+        webpackBuildWorker: true,
+        webpackMemoryOptimizations: true,
+        parallelServerCompiles: false,
+        parallelServerBuildTraces: false,
+      }
+    : undefined,
   turbopack: {
     root: process.cwd(),
   },

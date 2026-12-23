@@ -1,0 +1,36 @@
+# Managed Base12 migration unit. Installation never starts or enables this service.
+[Unit]
+Description=Base12 Academy web application
+Wants=network-online.target
+After=network-online.target
+ConditionPathExists=@ENV_FILE@
+ConditionPathExists=@BASE_DIR@/current/release.json
+
+[Service]
+Type=simple
+User=@APP_USER@
+Group=@APP_GROUP@
+WorkingDirectory=@BASE_DIR@/current
+Environment=NODE_ENV=production
+Environment=HOSTNAME=127.0.0.1
+Environment=PORT=3000
+Environment=NODE_OPTIONS=--max-old-space-size=1536
+EnvironmentFile=@ENV_FILE@
+ExecStartPre=/usr/bin/python3 @BASE_DIR@/ops/validate-env.py --manifest @BASE_DIR@/current/release.json --process-env
+ExecStart=@NODE_BINARY@ @BASE_DIR@/current/server.js
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=30
+KillSignal=SIGTERM
+UMask=0027
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+ReadWritePaths=@BASE_DIR@/current/.next
+StandardOutput=journal
+StandardError=journal
+SyslogIdentifier=base12
+
+[Install]
+WantedBy=multi-user.target

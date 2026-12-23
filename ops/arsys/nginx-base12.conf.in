@@ -1,0 +1,49 @@
+# REVIEW TEMPLATE ONLY. Not copied to sites-enabled or activated by the installer.
+# Replace the three @...@ paths only after HTTPS preparation is authorized.
+# The certificate must cover base12academy.es, www.base12academy.es,
+# and training.base12academy.es. Existing nginx and n8n configuration stays intact.
+
+server {
+    listen 80;
+    listen [::]:80;
+    server_name base12academy.es www.base12academy.es training.base12academy.es;
+
+    location ^~ /.well-known/acme-challenge/ {
+        root @ACME_WEBROOT@;
+        default_type text/plain;
+        try_files $uri =404;
+    }
+
+    location / {
+        return 308 https://$host$request_uri;
+    }
+}
+
+server {
+    listen 443 ssl;
+    listen [::]:443 ssl;
+    server_name base12academy.es www.base12academy.es training.base12academy.es;
+
+    ssl_certificate @TLS_FULLCHAIN@;
+    ssl_certificate_key @TLS_PRIVATE_KEY@;
+    ssl_protocols TLSv1.2 TLSv1.3;
+
+    access_log /var/log/nginx/base12-access.log;
+    error_log /var/log/nginx/base12-error.log warn;
+    client_max_body_size 10m;
+
+    location / {
+        proxy_pass http://127.0.0.1:3000;
+        proxy_http_version 1.1;
+        proxy_set_header Host $host;
+        proxy_set_header X-Forwarded-Host $host;
+        proxy_set_header X-Forwarded-Proto $scheme;
+        proxy_set_header X-Forwarded-For $remote_addr;
+        proxy_set_header X-Real-IP $remote_addr;
+        proxy_set_header Connection "";
+        proxy_buffering off;
+        proxy_connect_timeout 10s;
+        proxy_read_timeout 180s;
+        proxy_send_timeout 180s;
+    }
+}
