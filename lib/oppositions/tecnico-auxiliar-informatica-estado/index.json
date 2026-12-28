@@ -1,1 +1,672 @@
-{"courseSlug":"tecnico-auxiliar-informatica-estado","title":"Técnico Auxiliar de Informática del Estado","shortTitle":"Técnico Auxiliar de Informática","level":"C1","region":"Estado","durationMonths":12,"prices":{"esencial":149,"estandar":299,"premium":599},"enrollmentOpen":true,"themes":[{"id":"T01","code":"T01","number":1,"title":"Constitución, derechos y Corona","publicPreview":true},{"id":"T02","code":"T02","number":2,"title":"Cortes Generales, Tribunal Constitucional y Defensor del Pueblo","publicPreview":false},{"id":"T03","code":"T03","number":3,"title":"Gobierno y relaciones con las Cortes","publicPreview":false},{"id":"T04","code":"T04","number":4,"title":"Empleo público, transparencia y Agenda 2030","publicPreview":false},{"id":"T05","code":"T05","number":5,"title":"Igualdad, no discriminación, discapacidad y dependencia","publicPreview":false},{"id":"T06","code":"T06","number":6,"title":"Sociedad de la información, identidad y firma electrónica","publicPreview":false},{"id":"T07","code":"T07","number":7,"title":"Protección de datos y derechos digitales","publicPreview":false},{"id":"T08","code":"T08","number":8,"title":"Procedimiento electrónico, interoperabilidad y servicios de acceso","publicPreview":false},{"id":"T09","code":"T09","number":9,"title":"Información, arquitectura y periféricos","publicPreview":false},{"id":"T10","code":"T10","number":10,"title":"Estructuras de datos, algoritmos, ficheros y formatos","publicPreview":false},{"id":"T11","code":"T11","number":11,"title":"Sistemas operativos Windows, Unix, Linux y móviles","publicPreview":false},{"id":"T12","code":"T12","number":12,"title":"Gestores relacionales, orientados a objetos y NoSQL","publicPreview":false},{"id":"T13","code":"T13","number":13,"title":"Modelado, diseño de bases de datos y normalización","publicPreview":false},{"id":"T14","code":"T14","number":14,"title":"Programación, control, recursión y estructuras","publicPreview":false},{"id":"T15","code":"T15","number":15,"title":"Consultas SQL, rutinas, eventos y disparadores","publicPreview":false},{"id":"T16","code":"T16","number":16,"title":"Orientación a objetos, UML y patrones","publicPreview":false},{"id":"T17","code":"T17","number":17,"title":"Java EE, Jakarta EE y .NET","publicPreview":false},{"id":"T18","code":"T18","number":18,"title":"Cliente servidor, arquitectura por capas y servicios web","publicPreview":false},{"id":"T19","code":"T19","number":19,"title":"Aplicaciones web, navegador, HTML, XML y lenguajes de script","publicPreview":false},{"id":"T20","code":"T20","number":20,"title":"Accesibilidad, usabilidad y seguridad en desarrollo","publicPreview":false},{"id":"T21","code":"T21","number":21,"title":"Repositorios, metodologías, pruebas y control de versiones","publicPreview":false},{"id":"T22","code":"T22","number":22,"title":"Administración y recuperación de sistemas operativos","publicPreview":false},{"id":"T23","code":"T23","number":23,"title":"Administración de bases, almacenamiento, copias y virtualización","publicPreview":false},{"id":"T24","code":"T24","number":24,"title":"Correo electrónico, contenedores y microservicios","publicPreview":false},{"id":"T25","code":"T25","number":25,"title":"Redes locales, usuarios, dispositivos y monitorización","publicPreview":false},{"id":"T26","code":"T26","number":26,"title":"Seguridad de sistemas, criptografía e incidencias","publicPreview":false},{"id":"T27","code":"T27","number":27,"title":"Comunicaciones, transmisión y redes inalámbricas","publicPreview":false},{"id":"T28","code":"T28","number":28,"title":"Modelos OSI y TCP/IP y direccionamiento","publicPreview":false},{"id":"T29","code":"T29","number":29,"title":"Internet, DNS, HTTP, HTTPS y TLS","publicPreview":false},{"id":"T30","code":"T30","number":30,"title":"Seguridad perimetral, VPN y protección del puesto","publicPreview":false}],"simulations":[{"id":"SIM01","title":"Simulacro teórico completo 01","count":100},{"id":"SIM02","title":"Simulacro teórico completo 02","count":100},{"id":"SIM03","title":"Simulacro teórico completo 03","count":100},{"id":"SIM04","title":"Simulacro teórico completo 04","count":100},{"id":"SIM05","title":"Simulacro teórico completo 05","count":100},{"id":"SIM06","title":"Simulacro teórico completo 06","count":100},{"id":"SIM07","title":"Simulacro teórico completo 07","count":100},{"id":"SIM08","title":"Simulacro teórico completo 08","count":100},{"id":"SIM09","title":"Simulacro teórico completo 09","count":100},{"id":"SIM10","title":"Simulacro teórico completo 10","count":100}],"counts":{"themes":30,"questions":1500,"glossary":181,"closedRocio":300,"simulations":10,"cases":4,"exams":4},"cases":[{"id":"CASE01A","title":"Supuesto práctico 1 A · Desarrollo de sistemas","type":"quiz","durationMinutes":40,"count":20,"resourceId":"CASE01A","block":"III"},{"id":"CASE01B","title":"Supuesto práctico 1 B · Sistemas y comunicaciones","type":"quiz","durationMinutes":40,"count":20,"resourceId":"CASE01B","block":"IV"},{"id":"CASE02A","title":"Supuesto práctico 2 A · Desarrollo de sistemas","type":"quiz","durationMinutes":40,"count":20,"resourceId":"CASE02A","block":"III"},{"id":"CASE02B","title":"Supuesto práctico 2 B · Sistemas y comunicaciones","type":"quiz","durationMinutes":40,"count":20,"resourceId":"CASE02B","block":"IV"}],"exams":[{"id":"EXAM01A","title":"Modelo completo 1 · opción práctica A","type":"quiz","durationMinutes":120,"count":100,"resourceId":"EXAM01A","reserveCount":10},{"id":"EXAM01B","title":"Modelo completo 1 · opción práctica B","type":"quiz","durationMinutes":120,"count":100,"resourceId":"EXAM01B","reserveCount":10},{"id":"EXAM02A","title":"Modelo completo 2 · opción práctica A","type":"quiz","durationMinutes":120,"count":100,"resourceId":"EXAM02A","reserveCount":10},{"id":"EXAM02B","title":"Modelo completo 2 · opción práctica B","type":"quiz","durationMinutes":120,"count":100,"resourceId":"EXAM02B","reserveCount":10}],"qualityApprovedAt":"2026-11-17"}
+{
+  "courseSlug": "tecnico-auxiliar-informatica-estado",
+  "title": "Técnico Auxiliar de Informática del Estado",
+  "shortTitle": "Técnico Auxiliar de Informática",
+  "level": "C1",
+  "region": "Estado",
+  "durationMonths": 12,
+  "prices": {
+    "esencial": 149,
+    "estandar": 299,
+    "premium": 599
+  },
+  "enrollmentOpen": true,
+  "themes": [
+    {
+      "id": "T01",
+      "code": "I.1",
+      "number": 1,
+      "title": "Constitución, derechos y Corona",
+      "publicPreview": true
+    },
+    {
+      "id": "T02",
+      "code": "I.2",
+      "number": 2,
+      "title": "Cortes Generales, Tribunal Constitucional y Defensor del Pueblo",
+      "publicPreview": false
+    },
+    {
+      "id": "T03",
+      "code": "I.3",
+      "number": 3,
+      "title": "Gobierno y relaciones con las Cortes",
+      "publicPreview": false
+    },
+    {
+      "id": "T04",
+      "code": "I.4",
+      "number": 4,
+      "title": "Empleo público, transparencia y Agenda 2030",
+      "publicPreview": false
+    },
+    {
+      "id": "T05",
+      "code": "I.5",
+      "number": 5,
+      "title": "Igualdad, no discriminación, discapacidad y dependencia",
+      "publicPreview": false
+    },
+    {
+      "id": "T06",
+      "code": "I.6",
+      "number": 6,
+      "title": "Sociedad de la información, identidad y firma electrónica",
+      "publicPreview": false
+    },
+    {
+      "id": "T07",
+      "code": "I.7",
+      "number": 7,
+      "title": "Protección de datos, derechos digitales y Reglamento de IA",
+      "publicPreview": false
+    },
+    {
+      "id": "T08",
+      "code": "I.8",
+      "number": 8,
+      "title": "Procedimiento administrativo electrónico, ENS y ENI",
+      "publicPreview": false
+    },
+    {
+      "id": "T31",
+      "code": "I.9",
+      "number": 9,
+      "title": "Sedes electrónicas, acceso y servicios comunes",
+      "publicPreview": false
+    },
+    {
+      "id": "T09",
+      "code": "II.1",
+      "number": 10,
+      "title": "Informática básica, representación y arquitectura",
+      "publicPreview": false
+    },
+    {
+      "id": "T32",
+      "code": "II.2",
+      "number": 11,
+      "title": "Periféricos, conectividad y videoconferencia",
+      "publicPreview": false
+    },
+    {
+      "id": "T10",
+      "code": "II.3",
+      "number": 12,
+      "title": "Estructuras de datos, algoritmos, ficheros y formatos",
+      "publicPreview": false
+    },
+    {
+      "id": "T11",
+      "code": "II.4",
+      "number": 13,
+      "title": "Sistemas operativos Windows, Unix, Linux y móviles",
+      "publicPreview": false
+    },
+    {
+      "id": "T12",
+      "code": "II.5",
+      "number": 14,
+      "title": "Gestores relacionales, orientados a objetos y NoSQL",
+      "publicPreview": false
+    },
+    {
+      "id": "T33",
+      "code": "II.6",
+      "number": 15,
+      "title": "Inteligencia artificial, inteligencia de negocio, OLTP y OLAP",
+      "publicPreview": false
+    },
+    {
+      "id": "T13",
+      "code": "III.1",
+      "number": 16,
+      "title": "Modelado, diseño de bases de datos y normalización",
+      "publicPreview": false
+    },
+    {
+      "id": "T14",
+      "code": "III.2",
+      "number": 17,
+      "title": "Programación, control, recursión y estructuras",
+      "publicPreview": false
+    },
+    {
+      "id": "T15",
+      "code": "III.3",
+      "number": 18,
+      "title": "Consultas SQL, rutinas, eventos y disparadores",
+      "publicPreview": false
+    },
+    {
+      "id": "T16",
+      "code": "III.4",
+      "number": 19,
+      "title": "Orientación a objetos, UML y patrones",
+      "publicPreview": false
+    },
+    {
+      "id": "T17",
+      "code": "III.5",
+      "number": 20,
+      "title": "Java EE, Jakarta EE y .NET",
+      "publicPreview": false
+    },
+    {
+      "id": "T18",
+      "code": "III.6",
+      "number": 21,
+      "title": "Cliente servidor, arquitectura por capas y servicios web",
+      "publicPreview": false
+    },
+    {
+      "id": "T19",
+      "code": "III.7",
+      "number": 22,
+      "title": "Aplicaciones web, navegador, HTML, XML y lenguajes de script",
+      "publicPreview": false
+    },
+    {
+      "id": "T20",
+      "code": "III.8",
+      "number": 23,
+      "title": "Accesibilidad, usabilidad y seguridad en desarrollo",
+      "publicPreview": false
+    },
+    {
+      "id": "T21",
+      "code": "III.9",
+      "number": 24,
+      "title": "Repositorios, metodologías, integración continua y pruebas",
+      "publicPreview": false
+    },
+    {
+      "id": "T22",
+      "code": "IV.1",
+      "number": 25,
+      "title": "Administración y recuperación de sistemas operativos",
+      "publicPreview": false
+    },
+    {
+      "id": "T23",
+      "code": "IV.2",
+      "number": 26,
+      "title": "Administración de bases, almacenamiento, copias y virtualización",
+      "publicPreview": false
+    },
+    {
+      "id": "T24",
+      "code": "IV.3",
+      "number": 27,
+      "title": "Correo, contenedores, microservicios y nube",
+      "publicPreview": false
+    },
+    {
+      "id": "T25",
+      "code": "IV.4",
+      "number": 28,
+      "title": "Administración, usuarios y monitorización de redes locales",
+      "publicPreview": false
+    },
+    {
+      "id": "T26",
+      "code": "IV.5",
+      "number": 29,
+      "title": "Seguridad de sistemas, criptografía e incidencias",
+      "publicPreview": false
+    },
+    {
+      "id": "T27",
+      "code": "IV.6",
+      "number": 30,
+      "title": "Comunicaciones, transmisión y redes inalámbricas",
+      "publicPreview": false
+    },
+    {
+      "id": "T28",
+      "code": "IV.7",
+      "number": 31,
+      "title": "Modelos OSI y TCP/IP y direccionamiento",
+      "publicPreview": false
+    },
+    {
+      "id": "T29",
+      "code": "IV.8",
+      "number": 32,
+      "title": "Internet, DNS, HTTP, HTTPS y TLS",
+      "publicPreview": false
+    },
+    {
+      "id": "T30",
+      "code": "IV.9",
+      "number": 33,
+      "title": "Seguridad perimetral, VPN y protección del puesto",
+      "publicPreview": false
+    },
+    {
+      "id": "T34",
+      "code": "IV.10",
+      "number": 34,
+      "title": "Tecnología, topologías y dispositivos de redes locales",
+      "publicPreview": false
+    }
+  ],
+  "simulations": [],
+  "counts": {
+    "themes": 34,
+    "questions": 1700,
+    "checks": 340,
+    "glossary": 190,
+    "closedRocio": 340,
+    "simulations": 10,
+    "cases": 20,
+    "exams": 20
+  },
+  "cases": [
+    {
+      "id": "CASE01A",
+      "resourceId": "CASE01A",
+      "type": "quiz",
+      "title": "Supuesto práctico 1 A · Desarrollo de sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE01B",
+      "resourceId": "CASE01B",
+      "type": "quiz",
+      "title": "Supuesto práctico 1 B · Sistemas y comunicaciones",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE02A",
+      "resourceId": "CASE02A",
+      "type": "quiz",
+      "title": "Supuesto práctico 2 A · Desarrollo de sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE02B",
+      "resourceId": "CASE02B",
+      "type": "quiz",
+      "title": "Supuesto práctico 2 B · Sistemas y comunicaciones",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE03A",
+      "resourceId": "CASE03A",
+      "type": "quiz",
+      "title": "Simulacro 03 · Supuesto A · Préstamos del archivo",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE03B",
+      "resourceId": "CASE03B",
+      "type": "quiz",
+      "title": "Simulacro 03 · Supuesto B · Préstamos del archivo · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE04A",
+      "resourceId": "CASE04A",
+      "type": "quiz",
+      "title": "Simulacro 04 · Supuesto A · Citas de atención ciudadana",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE04B",
+      "resourceId": "CASE04B",
+      "type": "quiz",
+      "title": "Simulacro 04 · Supuesto B · Citas de atención ciudadana · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE05A",
+      "resourceId": "CASE05A",
+      "type": "quiz",
+      "title": "Simulacro 05 · Supuesto A · Mantenimiento de edificios",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE05B",
+      "resourceId": "CASE05B",
+      "type": "quiz",
+      "title": "Simulacro 05 · Supuesto B · Mantenimiento de edificios · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE06A",
+      "resourceId": "CASE06A",
+      "type": "quiz",
+      "title": "Simulacro 06 · Supuesto A · Altas en actividades culturales",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE06B",
+      "resourceId": "CASE06B",
+      "type": "quiz",
+      "title": "Simulacro 06 · Supuesto B · Altas en actividades culturales · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE07A",
+      "resourceId": "CASE07A",
+      "type": "quiz",
+      "title": "Simulacro 07 · Supuesto A · Control de inventario móvil",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE07B",
+      "resourceId": "CASE07B",
+      "type": "quiz",
+      "title": "Simulacro 07 · Supuesto B · Control de inventario móvil · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE08A",
+      "resourceId": "CASE08A",
+      "type": "quiz",
+      "title": "Simulacro 08 · Supuesto A · Seguimiento de ayudas de estudio",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE08B",
+      "resourceId": "CASE08B",
+      "type": "quiz",
+      "title": "Simulacro 08 · Supuesto B · Seguimiento de ayudas de estudio · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE09A",
+      "resourceId": "CASE09A",
+      "type": "quiz",
+      "title": "Simulacro 09 · Supuesto A · Gestión de salas públicas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE09B",
+      "resourceId": "CASE09B",
+      "type": "quiz",
+      "title": "Simulacro 09 · Supuesto B · Gestión de salas públicas · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    },
+    {
+      "id": "CASE10A",
+      "resourceId": "CASE10A",
+      "type": "quiz",
+      "title": "Simulacro 10 · Supuesto A · Entrega de material docente",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + III"
+    },
+    {
+      "id": "CASE10B",
+      "resourceId": "CASE10B",
+      "type": "quiz",
+      "title": "Simulacro 10 · Supuesto B · Entrega de material docente · Sistemas",
+      "durationMinutes": 0,
+      "count": 20,
+      "reserveCount": 5,
+      "block": "II + IV"
+    }
+  ],
+  "exams": [
+    {
+      "id": "EXAM01A",
+      "resourceId": "EXAM01A",
+      "type": "quiz",
+      "title": "Simulacro 01 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM01B",
+      "resourceId": "EXAM01B",
+      "type": "quiz",
+      "title": "Simulacro 01 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM02A",
+      "resourceId": "EXAM02A",
+      "type": "quiz",
+      "title": "Simulacro 02 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM02B",
+      "resourceId": "EXAM02B",
+      "type": "quiz",
+      "title": "Simulacro 02 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM03A",
+      "resourceId": "EXAM03A",
+      "type": "quiz",
+      "title": "Simulacro 03 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM03B",
+      "resourceId": "EXAM03B",
+      "type": "quiz",
+      "title": "Simulacro 03 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM04A",
+      "resourceId": "EXAM04A",
+      "type": "quiz",
+      "title": "Simulacro 04 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM04B",
+      "resourceId": "EXAM04B",
+      "type": "quiz",
+      "title": "Simulacro 04 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM05A",
+      "resourceId": "EXAM05A",
+      "type": "quiz",
+      "title": "Simulacro 05 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM05B",
+      "resourceId": "EXAM05B",
+      "type": "quiz",
+      "title": "Simulacro 05 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM06A",
+      "resourceId": "EXAM06A",
+      "type": "quiz",
+      "title": "Simulacro 06 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM06B",
+      "resourceId": "EXAM06B",
+      "type": "quiz",
+      "title": "Simulacro 06 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM07A",
+      "resourceId": "EXAM07A",
+      "type": "quiz",
+      "title": "Simulacro 07 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM07B",
+      "resourceId": "EXAM07B",
+      "type": "quiz",
+      "title": "Simulacro 07 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM08A",
+      "resourceId": "EXAM08A",
+      "type": "quiz",
+      "title": "Simulacro 08 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM08B",
+      "resourceId": "EXAM08B",
+      "type": "quiz",
+      "title": "Simulacro 08 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM09A",
+      "resourceId": "EXAM09A",
+      "type": "quiz",
+      "title": "Simulacro 09 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM09B",
+      "resourceId": "EXAM09B",
+      "type": "quiz",
+      "title": "Simulacro 09 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    },
+    {
+      "id": "EXAM10A",
+      "resourceId": "EXAM10A",
+      "type": "quiz",
+      "title": "Simulacro 10 · Opción A (II + III)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + III"
+    },
+    {
+      "id": "EXAM10B",
+      "resourceId": "EXAM10B",
+      "type": "quiz",
+      "title": "Simulacro 10 · Opción B (II + IV)",
+      "durationMinutes": 120,
+      "count": 100,
+      "reserveCount": 10,
+      "block": "II + IV"
+    }
+  ],
+  "qualityApprovedAt": "2026-12-28",
+  "materialCourseSlug": "tecnico-auxiliar-informatica-estado-2026-12-28",
+  "simulationNote": "Los diez simulacros completos, con elección de supuesto A o B y sus reservas, están en Supuestos prácticos. Aquí puedes preparar un test aleatorio de 20 preguntas."
+}
