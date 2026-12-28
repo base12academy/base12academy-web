@@ -10,7 +10,7 @@ import {getIncludedModuleEnrollment} from "@/lib/haciendas-universidades-access"
 export type Question={id:string;question:string;options:string[];answer:number;explanation:string;topicCode?:string};
 export type Theme={id:string;code:string;number:number;title:string;blocks:{type:string;text:string;rows?:string[][]}[];glossary:{term:string;definition:string}[];rocio:{question:string;answer:string}[];tests:Question[];checkTests?:Question[];publicPreview:boolean;studyEdition?:string};
 type PracticalMeta={id:string;title:string;type:string;durationMinutes:number;count:number;resourceId:string;reserveCount?:number;block?:string};
-export type Index={courseSlug:string;title:string;shortTitle:string;level:string;region:string;durationMonths:number;enrollmentOpen:boolean;themes:{id:string;code:string;number:number;title:string;publicPreview:boolean}[];simulations:{id:string;title:string;count:number;minPlan?:string;durationMinutes?:number;reserveCount?:number;penalty?:number}[];cases?:PracticalMeta[];exams?:PracticalMeta[];counts:Record<string,number>};
+export type Index={courseSlug:string;materialCourseSlug?:string;title:string;shortTitle:string;level:string;region:string;durationMonths:number;enrollmentOpen:boolean;themes:{id:string;code:string;number:number;title:string;publicPreview:boolean}[];simulations:{id:string;title:string;count:number;minPlan?:string;durationMinutes?:number;reserveCount?:number;penalty?:number}[];cases?:PracticalMeta[];exams?:PracticalMeta[];counts:Record<string,number>};
 type Resources={glossary:{term:string;definition:string;topics?:number[]}[];simulations:{id:string;title:string;count?:number}[];cases?:PracticalMeta[];exams?:PracticalMeta[]};
 
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -27,7 +27,8 @@ async function access(req:NextRequest,course:string){
   .eq("user_id",data.user.id).eq("course_slug",course).eq("status","active").lte("starts_at",now)
   .or(`expires_at.is.null,expires_at.gte.${now}`);
  const rank:Record<string,number>={esencial:1,estandar:2,standard:2,premium:3};
- const enrollment=(rows||[]).sort((a,b)=>(rank[b.plan_slug]||0)-(rank[a.plan_slug]||0))[0]||null;
+ const validRows=course==="tecnico-auxiliar-informatica-estado"?(rows||[]).filter(row=>Object.hasOwn(rank,row.plan_slug)):(rows||[]);
+ const enrollment=validRows.sort((a,b)=>(rank[b.plan_slug]||0)-(rank[a.plan_slug]||0))[0]||null;
  const bundled = !enrollmentError && !enrollment
   ? await getIncludedModuleEnrollment(db, data.user.id, course)
   : null;
@@ -52,14 +53,14 @@ function sameIds(answers:{id:string}[],questions:Question[]){return answers.leng
 
 export async function contentGET(req:NextRequest,index:Index){
  try{
-  const course=index.courseSlug,ctx=await access(req,course),id=(req.nextUrl.searchParams.get("theme")||"T01").toUpperCase(),mode=req.nextUrl.searchParams.get("mode")||"theme";
+  const course=index.courseSlug,materialCourse=index.materialCourseSlug||course,ctx=await access(req,course),id=(req.nextUrl.searchParams.get("theme")||"T01").toUpperCase(),mode=req.nextUrl.searchParams.get("mode")||"theme";
   if(await regionRequired(course,ctx))return json({error:"region_required"},403);
   if(course.startsWith("modulo-autonomico-")&&!ctx.allowed)return json({error:"subscription_required"},403);
   if(!index.themes.some(t=>t.id===id))return json({error:"invalid_theme"},400);
   if(!ctx.allowed&&(mode!=="theme"||id!=="T01"))return json({error:ctx.user?"subscription_required":"login_required"},ctx.user?403:401);
   const advanced=ctx.allowed&&ctx.plan!=="esencial";
   if(mode==="theme"){
-   const theme=await resource<Theme>(course,id);if(!theme)return json({error:"theme_not_found"},404);
+   const theme=await resource<Theme>(materialCourse,id);if(!theme)return json({error:"theme_not_found"},404);
    const limit=!ctx.allowed&&id==="T01"?50:advanced?50:10;
    const { checkTests, ...material } = theme;
    const tests = checkTests && !advanced ? checkTests : material.tests.slice(0, limit);
@@ -70,7 +71,7 @@ export async function contentGET(req:NextRequest,index:Index){
    const {data,error}=await ctx.db.from("course_learning_events").select("id,content_id,event_type,progress_percent,metadata,occurred_at").eq("user_id",ctx.user!.id).eq("course_slug",course).order("occurred_at",{ascending:false}).limit(120);
    return error?json({error:"history_unavailable"},503):json({events:data||[]});
   }
-  if(mode==="glossary")return json({glossary:(await resource<Resources>(course,"resources"))?.glossary||[]});
+  if(mode==="glossary")return json({glossary:(await resource<Resources>(materialCourse,"resources"))?.glossary||[]});
   if(!advanced)return json({error:"standard_required"},403);
   if(mode==="case"||mode==="exam"){
    const requested=String(req.nextUrl.searchParams.get("resource")||"").toUpperCase();
@@ -78,7 +79,7 @@ export async function contentGET(req:NextRequest,index:Index){
    const list=mode==="case"?(index.cases||[]):(index.exams||[]);
    const metadata=list.find(item=>item.resourceId===requested);
    if(!metadata)return json({error:"invalid_resource"},400);
-   const practical=await resource<Record<string,unknown>>(course,requested);
+   const practical=await resource<Record<string,unknown>>(materialCourse,requested);
    if(!practical)return json({error:"practical_unavailable"},503);
    const questions=(practical as {questions?:Question[]}).questions;
    return json({resource:questions?{...practical,questions:publicQuestions(questions)}:practical});
@@ -87,10 +88,10 @@ export async function contentGET(req:NextRequest,index:Index){
    const fixed=Number(req.nextUrl.searchParams.get("fixed")||0);
    if(Number.isInteger(fixed)&&fixed>=1&&fixed<=index.simulations.length){
     if(index.simulations[fixed-1].minPlan==="premium" && ctx.plan!=="premium")return json({error:"premium_required"},403);
-    const sim=await resource<{id:string;title:string;questions:Question[]}>(course,`SIM${String(fixed).padStart(2,"0")}`);
+    const sim=await resource<{id:string;title:string;questions:Question[]}>(materialCourse,`SIM${String(fixed).padStart(2,"0")}`);
     return sim?json({questions:publicQuestions(sim.questions),title:sim.title}):json({error:"simulation_unavailable"},503);
    }
-   const {data,error}=await ctx.db.from("opposition_materials").select("payload").eq("course_slug",course).like("resource_id","T%");
+   const {data,error}=await ctx.db.from("opposition_materials").select("payload").eq("course_slug",materialCourse).like("resource_id","T%");
    if(error)return json({error:"question_bank_unavailable"},503);
    const themes=sample((data||[]).map(v=>v.payload as Theme),20);
    const selected=themes.map(t=>sample(t.tests,1)[0]).filter(Boolean);
@@ -107,7 +108,7 @@ export async function contentGET(req:NextRequest,index:Index){
 
 export async function attemptPOST(req:NextRequest,index:Index){
  try{
-  const course=index.courseSlug,ctx=await access(req,course),body=await req.json().catch(()=>null);
+  const course=index.courseSlug,materialCourse=index.materialCourseSlug||course,ctx=await access(req,course),body=await req.json().catch(()=>null);
   if(await regionRequired(course,ctx)||course.startsWith("modulo-autonomico-")&&!ctx.allowed)return json({error:"subscription_required"},403);
   if(!body||!Array.isArray(body.answers)||body.answers.length<1||body.answers.length>120)return json({error:"invalid_attempt"},400);
   const mode=String(body.mode||"theme"),theme=String(body.theme||"T01").toUpperCase(),publicTrial=!ctx.allowed;
@@ -119,7 +120,7 @@ export async function attemptPOST(req:NextRequest,index:Index){
   let fixedModel:Index["simulations"][number] | undefined;
   if(mode==="theme"){
    if(!index.themes.some(t=>t.id===theme))return json({error:"invalid_theme"},400);
-   const material = await resource<Theme>(course, theme);
+   const material = await resource<Theme>(materialCourse, theme);
    checkTests = material?.checkTests;
    questions = checkTests && (publicTrial || ctx.plan === "esencial") ? checkTests : (material?.tests || []);
   }else if(mode==="simulation"){
@@ -129,16 +130,18 @@ export async function attemptPOST(req:NextRequest,index:Index){
     fixedModel=index.simulations.find(s=>s.id===fixed);
     if(!/^SIM\d{2}$/.test(fixed)||!fixedModel)return json({error:"invalid_resource"},400);
     if(fixedModel.minPlan==="premium" && ctx.plan!=="premium")return json({error:"premium_required"},403);
-    questions=(await resource<{questions:Question[]}>(course,fixed))?.questions||[];
+    questions=(await resource<{questions:Question[]}>(materialCourse,fixed))?.questions||[];
    }
-   else{const {data}=await ctx.db.from("opposition_materials").select("payload").eq("course_slug",course).like("resource_id","T%");questions=(data||[]).flatMap(v=>(v.payload as Theme).tests)}
+   else{const {data}=await ctx.db.from("opposition_materials").select("payload").eq("course_slug",materialCourse).like("resource_id","T%");questions=(data||[]).flatMap(v=>(v.payload as Theme).tests)}
   }else{
    if(!ctx.allowed||ctx.plan==="esencial")return json({error:"standard_required"},403);
    const requested=String(body.resource||"").toUpperCase();
    if(!/^(CASE|EXAM)\d{2}[AB]?$/.test(requested))return json({error:"invalid_resource"},400);
    const list=mode==="case"?(index.cases||[]):(index.exams||[]);
-   if(!list.some(item=>item.resourceId===requested))return json({error:"invalid_resource"},400);
-   questions=(await resource<{questions:Question[]}>(course,requested))?.questions||[];
+   const practicalModel=list.find(item=>item.resourceId===requested);
+   if(!practicalModel)return json({error:"invalid_resource"},400);
+   if(index.materialCourseSlug)fixedModel=practicalModel;
+   questions=(await resource<{questions:Question[]}>(materialCourse,requested))?.questions||[];
    if(!questions.length)return json({error:"practical_unavailable"},503);
   }
   const expected=mode==="theme"?(ctx.allowed&&ctx.plan==="esencial"?[questions.slice(0,10)]:[checkTests ?? questions.slice(0,10),questions]):mode==="simulation"&&!body.simulation?[]:[questions];
@@ -160,7 +163,7 @@ export async function attemptPOST(req:NextRequest,index:Index){
 
 export async function assistantPOST(req:NextRequest,index:Index){
  try{
-  const course=index.courseSlug,ctx=await access(req,course),body=await req.json().catch(()=>null),assistant=body?.assistant==="fernando"?"fernando":"rocio",message=String(body?.message||"").trim();
+  const course=index.courseSlug,materialCourse=index.materialCourseSlug||course,ctx=await access(req,course),body=await req.json().catch(()=>null),assistant=body?.assistant==="fernando"?"fernando":"rocio",message=String(body?.message||"").trim();
   if(await regionRequired(course,ctx)||course.startsWith("modulo-autonomico-")&&!ctx.allowed)return json({error:"subscription_required"},403);
   if(message.length<4||message.length>1800)return json({error:"invalid_message"},400);
   const publicTrial=!ctx.allowed;
@@ -177,7 +180,7 @@ export async function assistantPOST(req:NextRequest,index:Index){
   }
   let context="";
   if(assistant==="rocio"){
-   let lookup=ctx.db.from("opposition_materials").select("payload").eq("course_slug",course);lookup=publicTrial?lookup.eq("resource_id","T01"):lookup.like("resource_id","T%");
+   let lookup=ctx.db.from("opposition_materials").select("payload").eq("course_slug",materialCourse);lookup=publicTrial?lookup.eq("resource_id","T01"):lookup.like("resource_id","T%");
    const {data,error}=await lookup;if(error)return json({error:"assistant_unavailable"},503);
    const words=message.toLocaleLowerCase("es").match(/[a-záéíóúüñ]{4,}/g)||[],terms=[...new Set(words)];
    const snippets=(data||[]).flatMap(v=>{const t=v.payload as Theme;let heading=t.title;return t.blocks.flatMap(b=>{if(b.type==="heading"){heading=b.text;return []}const lower=b.text.toLocaleLowerCase("es"),score=terms.reduce((s,w)=>s+(lower.includes(w)?1:0),0)+(t.id===body.theme?.toUpperCase()?0.3:0);return [{score,text:`Tema ${t.code} · ${t.title} · ${heading}\n${b.text.slice(0,2200)}`}];})});
