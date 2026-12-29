@@ -1,6 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSupabase } from "@/lib/supabase/server";
 import { territoryPages } from "@/lib/oppositions";
+import { umaAdministrativa } from "@/lib/oppositions/uma-administrativa";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const base = (process.env.NEXT_PUBLIC_SITE_URL || "https://base12academy.es").replace(/\/$/, "");
@@ -15,6 +16,7 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     { url: `${base}/tropa-y-marineria`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${base}/tropa-y-marineria/base12-training`, changeFrequency: "weekly", priority: 0.9 },
     { url: `${base}/cursos`, changeFrequency: "weekly", priority: 0.8 },
+    { url: `${base}/oposiciones/${umaAdministrativa.slug}`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/bachillerato-pau`, changeFrequency: "weekly", priority: 0.8 },
     { url: `${base}/urbiuni`, changeFrequency: "weekly", priority: 0.85 },
     { url: `${base}/urbiuni/buscar`, changeFrequency: "weekly", priority: 0.7 },

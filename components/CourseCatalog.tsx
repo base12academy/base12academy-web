@@ -2,6 +2,7 @@
 
 import CourseUpdateDate from "@/components/CourseUpdateDate";
 import { healthOppositions } from "@/lib/oppositions/health-catalog";
+import { umaAdministrativa } from "@/lib/oppositions/uma-administrativa";
 import ClassAvailabilityRequestForm from "@/components/ClassAvailabilityRequestForm";
 import Image from "next/image";
 import Link from "next/link";
@@ -542,6 +543,9 @@ export default function CourseCatalog({ purchaseOnlySlug, autoOpenPurchase = fal
   const [tehaloOpen, setTehaloOpen] = useState(false);
   const [tehaloStage, setTehaloStage] = useState<1 | 2>(1);
 
+  const showUma = family === "Oposiciones" &&
+    `${umaAdministrativa.name} UMA administrativos universidades`.toLowerCase().includes(search.trim().toLowerCase());
+
   const filtered = useMemo(
     () => allCourses.filter((item) => (item.family === family || (family === "Oposiciones" && item.family === "Tropa y Marinería")) && item.name.toLowerCase().includes(search.toLowerCase())),
     [family, search],
@@ -1007,6 +1011,16 @@ export default function CourseCatalog({ purchaseOnlySlug, autoOpenPurchase = fal
           <article className={testStyles.banner}>
             <div><h3>TEST OPO12</h3><p>Practica test por temas y simulacros de tu oposición.</p></div>
             <div><strong>{TEST_PRICE}</strong><Link href="/test-opo12">Ver cursos de TEST OPO12</Link></div>
+          </article>
+        )}
+        {showUma && (
+          <article>
+            <div>
+              <small>Universidad de Málaga · C1</small>
+              <h3>{umaAdministrativa.name}</h3>
+              <p>50 plazas · Curso en preparación</p>
+            </div>
+            <Link href={`/oposiciones/${umaAdministrativa.slug}`}>Ver convocatoria</Link>
           </article>
         )}
         {filtered.map((item) => (

@@ -1,8 +1,11 @@
+import { umaAdministrativa } from "./uma-administrativa";
+
 export type OppositionPage = {
   slug: string; name: string; region: string; authority: string;
   sourceUrl: string; sourceLabel: string; qualification: string;
   examConditions?: string; examLocation?: string; applicationInfo?: string;
-  latestCall?: { title: string; details: string; url: string };
+  preparationPending?: boolean;
+  latestCall?: { title: string; details: string; url: string; verifiedOn?: string };
 };
 
 const state = "https://administracion.gob.es/pagFront/empleoBecas/empleo/buscadorEmpleo.htm";
@@ -22,6 +25,7 @@ const ageCall = (title: string, details: string) => ({
 });
 
 export const oppositionPages: OppositionPage[] = [
+  umaAdministrativa,
   { slug:"agentes-hacienda-publica", name:"Agentes de la Hacienda Pública", region:"Administración General del Estado", authority:"Agencia Estatal de Administración Tributaria", sourceUrl:agentes, sourceLabel:"Convocatoria oficial en el BOE", latestCall:{ title:"Convocatoria publicada el 30 de diciembre de 2025", details:"La Resolución de 22 de diciembre de 2025 convoca acceso libre por oposición y promoción interna por concurso-oposición; las bases incluyen cuestionario de respuestas múltiples y supuestos prácticos.", url:agentes }, qualification:"El título y los requisitos dependen del turno. Confirma el apartado de requisitos de las bases de la AEAT antes de presentar la solicitud." },
   { slug:"auxilio-judicial", name:"Auxilio Judicial", region:"Administración de Justicia", authority:"Ministerio de Justicia", sourceUrl:state, sourceLabel:"Buscador oficial de empleo público", qualification:"La titulación mínima y los requisitos aplicables son los que fije la convocatoria del Ministerio de Justicia. Comprueba sus bases vigentes." },
   { slug:"tramitacion-procesal", name:"Tramitación Procesal y Administrativa", region:"Administración de Justicia", authority:"Ministerio de Justicia", sourceUrl:state, sourceLabel:"Buscador oficial de empleo público", qualification:"La titulación mínima y los requisitos aplicables son los que fije la convocatoria del Ministerio de Justicia. Comprueba sus bases vigentes." },
