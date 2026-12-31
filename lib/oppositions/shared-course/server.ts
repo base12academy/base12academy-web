@@ -10,7 +10,7 @@ import {getIncludedModuleEnrollment} from "@/lib/haciendas-universidades-access"
 export type Question={id:string;question:string;options:string[];answer:number;explanation:string;topicCode?:string};
 export type Theme={id:string;code:string;number:number;title:string;blocks:{type:string;text:string;rows?:string[][]}[];glossary:{term:string;definition:string}[];rocio:{question:string;answer:string}[];tests:Question[];checkTests?:Question[];publicPreview:boolean;studyEdition?:string};
 type PracticalMeta={id:string;title:string;type:string;durationMinutes:number;count:number;resourceId:string;reserveCount?:number;block?:string};
-export type Index={courseSlug:string;title:string;shortTitle:string;level:string;region:string;durationMonths:number;enrollmentOpen:boolean;themes:{id:string;code:string;number:number;title:string;publicPreview:boolean}[];simulations:{id:string;title:string;count:number;minPlan?:string;durationMinutes?:number;reserveCount?:number;penalty?:number}[];cases?:PracticalMeta[];exams?:PracticalMeta[];counts:Record<string,number>};
+export type Index={defaultPenalty?:number;courseSlug:string;title:string;shortTitle:string;level:string;region:string;durationMonths:number;enrollmentOpen:boolean;themes:{id:string;code:string;number:number;title:string;publicPreview:boolean}[];simulations:{id:string;title:string;count:number;minPlan?:string;durationMinutes?:number;reserveCount?:number;penalty?:number;credit?:number}[];cases?:PracticalMeta[];exams?:PracticalMeta[];counts:Record<string,number>};
 type Resources={glossary:{term:string;definition:string;topics?:number[]}[];simulations:{id:string;title:string;count?:number}[];cases?:PracticalMeta[];exams?:PracticalMeta[]};
 
 const json=(body:unknown,status=200)=>NextResponse.json(body,{status,headers:{"Cache-Control":"private, no-store"}});
@@ -152,7 +152,7 @@ export async function attemptPOST(req:NextRequest,index:Index){
    seen.add(a.id);const q=keys.get(a.id)!;if(!reserves.has(a.id)){if(a.selected===null)blank++;else if(q.answer===a.selected)correct++;else incorrect++;}
    review.push({id:a.id,selected:a.selected,correct:q.answer,explanation:q.explanation});
   }
-  const total=body.answers.length-reserves.size,metadata={correct,incorrect,blank,total,reserveCount:reserves.size,score:Math.round((correct-incorrect*(fixedModel?.penalty??1/3))*100)/100,type:mode,plan:ctx.plan,resource:body.resource||null,questionIds:[...seen]};
+  const total=body.answers.length-reserves.size,metadata={correct,incorrect,blank,total,reserveCount:reserves.size,score:Math.round(((correct-incorrect*(fixedModel?.penalty??index.defaultPenalty??1/3))*(fixedModel?.credit??1))*100)/100,type:mode,plan:ctx.plan,resource:body.resource||null,questionIds:[...seen]};
   if(ctx.enrollment){const {error}=await ctx.db.from("course_learning_events").insert({user_id:ctx.user!.id,enrollment_id:ctx.enrollment.id,course_slug:course,content_id:mode==="theme"?theme:mode==="simulation"?String(body.simulation||"simulation"):String(body.resource),event_type:"assessment_submitted",progress_percent:Math.round(correct/total*100),metadata,occurred_at:new Date().toISOString()});if(error)return json({error:"attempt_not_saved"},503)}
   return json({ok:true,...metadata,review,saved:!!ctx.enrollment});
  }catch{return json({error:"attempt_unavailable"},503)}

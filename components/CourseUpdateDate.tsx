@@ -1,6 +1,7 @@
 const initialUpdate = "2026-11-25";
 
 const updatesByCourse: Readonly<Record<string, string>> = {
+  "administrativo-uma": "2026-12-31",
   "administrativo-estado": "2026-11-28",
   "auxiliar-administrativo-estado": "2026-11-28",
   "tecnico-auxiliar-informatica-estado": "2026-11-28",

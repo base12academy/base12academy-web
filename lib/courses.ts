@@ -34,7 +34,12 @@ function healthCoursePlan(courseSlug: HealthCourseSlug, planSlug: "esencial" | "
   } as const;
 }
 
+function umaPlan(planSlug: "esencial"|"estandar"|"premium", label:string, price:number){return {slug:`administrativo-uma-${planSlug}`,courseSlug:"administrativo-uma",planSlug,title:`Administrativo C1 de la Universidad de Málaga · ${label}`,shortTitle:`UMA C1 · ${label}`,price,priceInCents:price*100,mode:"one_time",active:true,accessType:"fixed_term",accessMonths:12,comingSoon:false} as const;}
+
 export const courses = {
+  "administrativo-uma-esencial":umaPlan("esencial","Esencial",149),
+  "administrativo-uma-estandar":umaPlan("estandar","Estándar",299),
+  "administrativo-uma-premium":umaPlan("premium","Premium",599),
   "telefonista-sas-esencial": healthCoursePlan("telefonista-sas", "esencial"),
   "telefonista-sas-estandar": healthCoursePlan("telefonista-sas", "estandar"),
   "telefonista-sas-premium": healthCoursePlan("telefonista-sas", "premium"),

@@ -35,7 +35,11 @@ export default async function OppositionPage({params,searchParams}:{params:Promi
     {slug:"esencial",name:"Esencial",price:"139 €",term:"14.000 preguntas",points:["Entrenamiento esencial","Itinerario de Tropa y Marinería","Rocío y Fernando"]},
     {slug:"operativa",name:"Operativa",price:"209 €",term:"21.000 preguntas",points:["Entrenamiento ampliado","Itinerario ampliado","Rocío y Fernando"]},
     {slug:"integral",name:"Integral",price:"279 €",term:"28.000 preguntas",points:["Preparación completa","Acceso completo al itinerario","Rocío y Fernando"]},
-  ]:standardPlans;
+  ] : item.slug==="administrativo-uma" ? [
+    {slug:"esencial",name:"Esencial",price:"149 €",term:"12 meses",points:["30 temas: 28 de legislación y 2 de Word/Excel 2024","280 comprobaciones, glosario y preguntas para Rocío"]},
+    {slug:"estandar",name:"Estándar",price:"299 €",term:"12 meses",points:["Todo lo incluido en Esencial y banco de 1.400 preguntas","Tres simulacros y tres prácticas de Word/Excel con soluciones"]},
+    {slug:"premium",name:"Premium",price:"599 €",term:"12 meses",points:["Todo lo incluido en Estándar","Laboratorio adicional, plan individual y registro de progreso"]},
+  ] : standardPlans;
   const canPurchase=!["telefonista-sas","celador-sermas"].includes(item.slug);
   return <div className={styles.page}>
     <header className={styles.header}><div className={styles.headerInner}><Link href="/" className={styles.brand}><Image src="/images/base12-logo.png" width={1024} height={1024} alt="Base12 Academy" priority/><span>Base12 Academy</span></Link><Link className={styles.login} href="/login">Acceso alumnos</Link></div></header>
