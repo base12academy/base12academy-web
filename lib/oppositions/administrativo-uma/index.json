@@ -1,0 +1,292 @@
+{
+  "courseSlug": "administrativo-uma",
+  "title": "Administrativo C1 de la Universidad de Málaga",
+  "shortTitle": "Administrativo UMA C1",
+  "level": "C1",
+  "region": "Universidad de Málaga",
+  "durationMonths": 12,
+  "enrollmentOpen": true,
+  "themes": [
+    {
+      "id": "T01",
+      "code": "1",
+      "number": 1,
+      "title": "La Constitución Española de 1978: Título I. De los derechos y deberes fundamentales; Título III. De las Cortes Generales; Título IV. Del Gobierno y la Administración.",
+      "publicPreview": true
+    },
+    {
+      "id": "T02",
+      "code": "2",
+      "number": 2,
+      "title": "Las fuentes del Derecho Administrativo y la jerarquía normativa: Real Decreto de 24 de julio de 1889 por el que se publica el Código Civil: Título Preliminar. De las normas jurídicas, su aplicación y eficacia, Capítulo I. Fuentes del derecho; Capítulo II. Aplicación de las normas jurídicas; Capítulo III. Eficacia general de las normas jurídicas.",
+      "publicPreview": false
+    },
+    {
+      "id": "T03",
+      "code": "3",
+      "number": 3,
+      "title": "Igualdad de Género y su aplicación en el ámbito universitario: Planes de Igualdad. Diagnóstico de igualdad. Protocolos de prevención del acoso sexual y por razón de sexo.",
+      "publicPreview": false
+    },
+    {
+      "id": "T04",
+      "code": "4",
+      "number": 4,
+      "title": "La Ley 39/2015, del Procedimiento Administrativo Común de las Administraciones Públicas: Título Preliminar. Disposiciones generales; Título I. De los interesados en el procedimiento; Título II. De la actividad de las Administraciones Públicas; Título III. De los actos administrativos; Título IV. De las disposiciones sobre el procedimiento administrativo común; Título V. De la revisión de los actos en vía administrativa.",
+      "publicPreview": false
+    },
+    {
+      "id": "T05",
+      "code": "5",
+      "number": 5,
+      "title": "La Ley 40/2015, de Régimen Jurídico del Sector Público: Título Preliminar, Disposiciones generales, principios de actuación y funcionamiento del sector público, Capítulo I. Disposiciones generales, Capítulo II. De los órganos de las Administraciones Públicas, en lo aplicable a las Universidades Públicas, Capítulo V. Funcionamiento electrónico del sector público.",
+      "publicPreview": false
+    },
+    {
+      "id": "T06",
+      "code": "6",
+      "number": 6,
+      "title": "Reglamento 11/2024, de 21 de noviembre, de Administración Electrónica de la Universidad de Málaga: Título I. Disposiciones generales; Título II. Sede Electrónica de la Universidad de Málaga; Título III. El Registro Electrónico General de la Universidad de Málaga; Título VIII. Publicaciones.",
+      "publicPreview": false
+    },
+    {
+      "id": "T07",
+      "code": "7",
+      "number": 7,
+      "title": "Decreto 464/2019, de 14 de mayo, por el que se aprueban los Estatutos de la Universidad de Málaga: Título preliminar; Título Segundo. De la Comunidad Universitaria, Sección segunda. Del estudiantado, Sección tercera. Del personal de administración y servicios; Título tercero. Del estudio y la docencia; Título Quinto. Del régimen económico y financiero de la Universidad.",
+      "publicPreview": false
+    },
+    {
+      "id": "T08",
+      "code": "8",
+      "number": 8,
+      "title": "La Ley Orgánica 2/2023, del Sistema Universitario: Título I. Funciones del sistema universitario y autonomía de las universidades; Título II. Creación y reconocimiento de las universidades y calidad del sistema universitario. Título III. Organización de enseñanzas; Título VIII. El estudiantado en el Sistema Universitario; Título IX. Régimen específico de las universidades públicas.",
+      "publicPreview": false
+    },
+    {
+      "id": "T09",
+      "code": "9",
+      "number": 9,
+      "title": "Ley 1/2026, de 20 de febrero, Universitaria para Andalucía: Título I. Docencia, investigación y transferencia de conocimiento, Capítulo I. Docencia; Título II. Comunidad Universitaria; Título IV. Estructura de las universidades; Título V. Gobernanza de las universidades públicas; Título VI. Régimen económico, financiero y patrimonial de las universidades públicas.",
+      "publicPreview": false
+    },
+    {
+      "id": "T10",
+      "code": "10",
+      "number": 10,
+      "title": "Real Decreto 822/2021, de 28 de septiembre, por el que se establece la organización de las enseñanzas universitarias y del procedimiento de aseguramiento de su calidad: Capítulo I. Disposiciones generales; Capítulo II. Organización de las enseñanzas Universitarias; Capítulo III. Organización básica de las enseñanzas universitarias oficiales de Grado; Capítulo IV. Organización básica de las enseñanzas universitarias oficiales de Máster; Capítulo V. Organización básica de las enseñanzas universitarias oficiales de Doctorado; Capítulo VIII. Las enseñanzas propias de las universidades.",
+      "publicPreview": false
+    },
+    {
+      "id": "T11",
+      "code": "11",
+      "number": 11,
+      "title": "Real Decreto 99/2011, de 28 de enero, por el que se regulan las enseñanzas oficiales de doctorado: Objeto, definiciones, estructura, requisitos de acceso, criterios de admisión, programas de doctorado, tesis doctoral, premio extraordinario.",
+      "publicPreview": false
+    },
+    {
+      "id": "T12",
+      "code": "12",
+      "number": 12,
+      "title": "Real Decreto 1002/2010, de 5 de agosto, sobre expedición de títulos universitarios oficiales: Capítulo I. Normas generales; Capítulo II. Expedición de títulos oficiales de Grado; Capítulo III. Expedición de títulos oficiales de Máster universitario; Capítulo IV. Expedición de títulos oficiales de Doctor.",
+      "publicPreview": false
+    },
+    {
+      "id": "T13",
+      "code": "13",
+      "number": 13,
+      "title": "Real Decreto 1125/2003, de 5 de septiembre, por el que se establece el sistema europeo de créditos y el sistema de calificaciones en las titulaciones universitarias de carácter oficial y validez en todo el territorio nacional. Artículos del 1 al 5.",
+      "publicPreview": false
+    },
+    {
+      "id": "T14",
+      "code": "14",
+      "number": 14,
+      "title": "Real Decreto 1074/2026, de 26 de noviembre, por el que se regula el procedimiento de reconocimiento académico y profesional de las titulaciones universitarias oficiales obtenidas en sistemas universitarios extranjeros: Capítulo I. Disposiciones generales; Capítulo III. Convalidación de estudios universitarios extranjeros o períodos de estos por estudios universitarios oficiales españoles.",
+      "publicPreview": false
+    },
+    {
+      "id": "T15",
+      "code": "15",
+      "number": 15,
+      "title": "Real Decreto 534/2024, de 11 de junio, por el que se regulan los requisitos de acceso a las enseñanzas universitarias oficiales de Grado, las características básicas de la prueba de acceso y la normativa básica de los procedimientos de admisión: Capítulo I. Disposiciones generales; Capítulo II. Requisitos de acceso a las enseñanzas universitarias oficiales de Grado; Capítulo III. Prueba de acceso a la universidad; Capítulo IV. Normativa básica de los procedimientos de admisión; Capítulo V. Procedimientos específicos de acceso y admisión.",
+      "publicPreview": false
+    },
+    {
+      "id": "T16",
+      "code": "16",
+      "number": 16,
+      "title": "Resolución de 30 de marzo de 2026, de la Dirección General de Coordinación Universitaria, por la que se hace público el Acuerdo de 26 de marzo de 2026, de la Comisión del Distrito Único Universitario de Andalucía, por el que se establece el procedimiento de admisión para iniciar estudios universitarios oficiales de grado en las Universidades Públicas Andaluzas para el curso académico 2026-2027: Capítulo I: Ámbito de aplicación y requisitos; Capítulo II: Fases del procedimiento; Capítulo III: Reserva de plazas; Capítulo IV: Presentación de solicitudes; Capítulo V: Documentación requerida; Capítulo VI: Criterios de valoración y ordenación de las solicitudes; Capítulo VII: Adjudicación de plazas; Capítulo VIII: Plazos y efectos de la falta de resolución; Capítulo IX: Acceso a titulaciones universitarias conjuntas internacionales en el marco del programa de universidades europeas de la comisión europea",
+      "publicPreview": false
+    },
+    {
+      "id": "T17",
+      "code": "17",
+      "number": 17,
+      "title": "Resolución de 28 de abril de 2026, de la Dirección General de Coordinación Universitaria, por la que se hace público el Acuerdo de 20 de abril de 2026, de la Comisión del Distrito Único Universitario de Andalucía, por el que se establece el procedimiento de admisión para el curso 2026-2027 en los estudios universitarios de máster: Capítulo I. Ámbito de aplicación y requisitos de las personas solicitantes; Capítulo II. Fases del procedimiento; Capítulo III. Reserva de plazas; Capítulo IV. Presentación de solicitudes; Capítulo V. Documentación requerida; Capítulo VI. Criterios de valoración y ordenación de las solicitudes; Capítulo VII. Adjudicación de plazas; Capítulo VIII. Plazos y efectos de la falta de resolución.",
+      "publicPreview": false
+    },
+    {
+      "id": "T18",
+      "code": "18",
+      "number": 18,
+      "title": "Reglamento 3/2021 sobre el procedimiento de admisión en grado de estudiantes por traslado de expediente o con estudios universitarios extranjeros sin homologación o equivalencia de sus títulos: Artículos del 1 al 6.",
+      "publicPreview": false
+    },
+    {
+      "id": "T19",
+      "code": "19",
+      "number": 19,
+      "title": "Reglamento 8/2024 sobre matriculación de estudiantes en actividades formativas correspondientes a planes de estudios conducentes a títulos de carácter oficial de grado y máster Universitario: Capítulo I. Disposiciones generales; Capítulo II. Estudiantes en régimen de enseñanza oficial; Capítulo III. Estudiantes en régimen de enseñanza extraoficial. Reglamento 4/2022, de 24 de octubre, de la Universidad de Málaga, sobre los estudios de doctorado: artículo 30, matrícula en estudios de doctorado.",
+      "publicPreview": false
+    },
+    {
+      "id": "T20",
+      "code": "20",
+      "number": 20,
+      "title": "Reglamento 9/2024, de 27 de junio, de la Universidad de Málaga, que regula la condición de estudiante a tiempo parcial: Artículos del 1 al 6.",
+      "publicPreview": false
+    },
+    {
+      "id": "T21",
+      "code": "21",
+      "number": 21,
+      "title": "Reglamento 4/2023, de 18 de julio, de la Universidad de Málaga, sobre reconocimientos de estudios o actividades, y de la experiencia profesional o laboral, a efectos de la obtención de títulos universitarios oficiales de Grado y Máster universitario, así como de la transferencia de créditos: Capítulo 1. Disposiciones generales; Capítulo 2. Disposiciones sobre reconocimiento de créditos aplicables a los títulos de Grado y de Máster Universitario; Capítulo 3. Disposiciones reguladoras de la transferencia de créditos.",
+      "publicPreview": false
+    },
+    {
+      "id": "T22",
+      "code": "22",
+      "number": 22,
+      "title": "Texto Refundido de la Ley del Estatuto Básico del Empleado Público (TREBEP): Título I. Objeto y ámbito de aplicación; Título II. Personal al servicio de las Administraciones Públicas; Título III. Derechos y deberes. Código de conducta de los empleados públicos; Título IV. Adquisición y pérdida de la relación de servicio; Título V. Ordenación de la actividad profesional; Título VI. Situaciones administrativas; Título VII. Régimen disciplinario.",
+      "publicPreview": false
+    },
+    {
+      "id": "T23",
+      "code": "23",
+      "number": 23,
+      "title": "Ley 5/2023, de la Función Pública Andaluza: Título I. Disposiciones Generales. Capítulo I. Objeto, ámbito de aplicación y principios, Capítulo III. Personal al servicio de la Administración pública; Título IX. Acceso al empleo público, adquisición y pérdida de la relación de servicio; Título XI. Situaciones administrativas; Título XII. Régimen disciplinario.",
+      "publicPreview": false
+    },
+    {
+      "id": "T24",
+      "code": "24",
+      "number": 24,
+      "title": "Ley 53/1984, de Incompatibilidades del personal al servicio de las Administraciones Públicas.",
+      "publicPreview": false
+    },
+    {
+      "id": "T25",
+      "code": "25",
+      "number": 25,
+      "title": "Real Decreto 598/1985, sobre incompatibilidades del personal al servicio de la Administración del Estado, de la Seguridad Social y de los Entes, Organismos y Empresas dependientes.",
+      "publicPreview": false
+    },
+    {
+      "id": "T26",
+      "code": "26",
+      "number": 26,
+      "title": "El Plan de Ordenación de los Recursos Humanos del PAS de la Universidad de Málaga: Reglamento de provisión de puestos de trabajo del personal funcionario de administración y servicios.",
+      "publicPreview": false
+    },
+    {
+      "id": "T27",
+      "code": "27",
+      "number": 27,
+      "title": "Guía de la Estructura presupuestaria de ingresos y gastos de la Universidad de Málaga.",
+      "publicPreview": false
+    },
+    {
+      "id": "T28",
+      "code": "28",
+      "number": 28,
+      "title": "Reglamento de Régimen Económico Financiero de la Universidad de Málaga: Título II. El Presupuesto, Capítulo I. Contenido y aprobación; Capítulo II. Los créditos y sus modificaciones; Capítulo III. Ejecución; Capítulo IV. Anticipo de Caja Fija; Capítulo V. Unidades orgánicas no finalistas; Capítulo VI. Gastos con financiación afectada; Capítulo X. Cierre del presupuesto.",
+      "publicPreview": false
+    },
+    {
+      "id": "T29",
+      "code": "II.1",
+      "number": 29,
+      "title": "Word 2024 · segundo ejercicio",
+      "publicPreview": false
+    },
+    {
+      "id": "T30",
+      "code": "II.2",
+      "number": 30,
+      "title": "Excel 2024 · segundo ejercicio",
+      "publicPreview": false
+    }
+  ],
+  "simulations": [
+    {
+      "id": "SIM01",
+      "title": "UMA C1, simulacro 01 del primer ejercicio",
+      "count": 100,
+      "durationMinutes": 140,
+      "reserveCount": 5,
+      "penalty": 0,
+      "credit": 0.4,
+      "minPlan": "estandar"
+    },
+    {
+      "id": "SIM02",
+      "title": "UMA C1, simulacro 02 del primer ejercicio",
+      "count": 100,
+      "durationMinutes": 140,
+      "reserveCount": 5,
+      "penalty": 0,
+      "credit": 0.4,
+      "minPlan": "estandar"
+    },
+    {
+      "id": "SIM03",
+      "title": "UMA C1, simulacro 03 del primer ejercicio",
+      "count": 100,
+      "durationMinutes": 140,
+      "reserveCount": 5,
+      "penalty": 0,
+      "credit": 0.4,
+      "minPlan": "estandar"
+    }
+  ],
+  "cases": [
+    {
+      "id": "CASE01",
+      "resourceId": "CASE01",
+      "title": "UMA C1 · Práctica 1 de Word y Excel 2024",
+      "type": "office",
+      "durationMinutes": 0,
+      "count": 2
+    },
+    {
+      "id": "CASE02",
+      "resourceId": "CASE02",
+      "title": "UMA C1 · Práctica 2 de Word y Excel 2024",
+      "type": "office",
+      "durationMinutes": 0,
+      "count": 2
+    },
+    {
+      "id": "CASE03",
+      "resourceId": "CASE03",
+      "title": "UMA C1 · Práctica 3 de Word y Excel 2024",
+      "type": "office",
+      "durationMinutes": 0,
+      "count": 2
+    }
+  ],
+  "counts": {
+    "themes": 30,
+    "bankQuestions": 1400,
+    "checkQuestions": 280,
+    "glossary": 150,
+    "rocio": 150,
+    "simulations": 3,
+    "practicals": 3
+  },
+  "scopeNote": "28 temas del primer ejercicio y 2 temas prácticos de Word y Excel 2024. Convocatoria BOE-A-2026-27389.",
+  "simulationNote": "Tres modelos de entrenamiento del primer ejercicio: 100 preguntas y 5 reservas. Las 280 comprobaciones y los simulacros reutilizan preguntas del banco de 1.400.",
+  "defaultPenalty": 0,
+  "humanTutoring": false
+}

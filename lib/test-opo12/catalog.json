@@ -158,5 +158,10 @@
     "slug": "guardia-civil-cabos-guardias",
     "title": "Guardia Civil · Cabos y Guardias",
     "region": "Fuerzas y Cuerpos de Seguridad"
+  },
+  {
+    "slug": "administrativo-uma",
+    "title": "Administrativo C1 de la Universidad de Málaga",
+    "region": "Universidad de Málaga"
   }
 ]

@@ -39,6 +39,7 @@ const familyLabels: Record<Family, string> = {"Oposiciones":"Oposiciones - Test"
 const healthCourses = Object.entries(healthOppositions);
 
 const recentOppositionSlugs: Record<string, string> = {
+  "Administrativo C1 de la Universidad de Málaga":"administrativo-uma",
   "Agentes de la Hacienda Pública": "agentes-hacienda-publica",
   "Auxilio Judicial": "auxilio-judicial",
   "Tramitación Procesal y Administrativa": "tramitacion-procesal",
@@ -78,6 +79,7 @@ const COURSE_ACCESS: Record<string,{slug:string;href:string}> = {
 };
 
 const PURCHASABLE_OPPOSITION_NAMES = new Set<string>([
+  "Administrativo C1 de la Universidad de Málaga",
   ...healthCourses.map(([, course]) => course.title),
   ...Object.entries(BUNDLED_OPPOSITION_SLUGS)
     .filter(([, slug]) => bundledOppositionEnrollment[slug])
@@ -157,6 +159,7 @@ const clasesOnline = [
 const celadorChguv = healthOppositions["celador-chguv-co32-24"].title;
 
 const oposiciones = [
+  ["Universidad de Málaga", "Administrativo C1 de la Universidad de Málaga"],
   ["Hacienda", "Agentes de la Hacienda Pública"],
   ["Justicia", "Auxilio Judicial"],
   ["Justicia", "Tramitación Procesal y Administrativa"],
@@ -199,6 +202,11 @@ const allCourses: Course[] = [
 ];
 
 function plansFor(course: Course): Plan[] {
+  if(course.name==="Administrativo C1 de la Universidad de Málaga")return [
+    {name:"Esencial",price:"149 €",detail:"Preparación UMA · 12 meses",includes:["30 temas: 28 de legislación y 2 de Word/Excel 2024","280 comprobaciones con explicación","Glosario de 150 entradas y 150 preguntas cerradas para Rocío"]},
+    {name:"Estándar",price:"299 €",detail:"Banco y entrenamiento UMA · 12 meses",includes:["Todo lo incluido en Esencial","Banco de 1.400 preguntas: 50 por tema del primer ejercicio","Tres simulacros de 100 preguntas y 5 reservas","Tres prácticas de Word y Excel con soluciones","Historial y acompañamiento de Rocío y Fernando"]},
+    {name:"Premium",price:"599 €",detail:"Preparación ampliada UMA · 12 meses",includes:["Todo lo incluido en Estándar","Laboratorio adicional de Word y Excel","Plan individual y registro de progreso"]},
+  ];
   if (course.name === "Ayudantes de Instituciones Penitenciarias") return [
     { name: "Esencial", price: "149 €", detail: "Preparación a tu ritmo · 12 meses", includes: ["Temario de 50 temas con explicaciones", "Glosario de 157 términos", "10 preguntas de comprobación por tema", "Preguntas cerradas y abiertas a Rocío"] },
     { name: "Estándar", price: "299 €", detail: "Estudio y entrenamiento · 12 meses", includes: ["Todo lo incluido en Esencial", "Banco de 50 preguntas por tema (2.500 preguntas)", "10 simulacros completos de 120 preguntas", "80 supuestos prácticos de 5 preguntas", "Simulacros aleatorios de 20 preguntas", "Historial y progresión de resultados", "Acompañamiento de Rocío y Fernando"] },
@@ -610,6 +618,7 @@ export default function CourseCatalog({ purchaseOnlySlug, autoOpenPurchase = fal
     const requested = params.get("curso") ?? "";
     const requestedBono = params.get("bono") ?? "";
     const requestedNames: Record<string, string> = {
+      "administrativo-uma":"Administrativo C1 de la Universidad de Málaga",
       ...Object.fromEntries(healthCourses.map(([slug, item]) => [slug, item.title])),
       "administrativos-universidades": "Administrativos de Universidades",
       "auxiliares-universidades": "Auxiliares Administrativos de Universidades",

@@ -18,6 +18,7 @@ type Enrollment = {
 };
 
 const COURSES: Record<string,{title:string;href:string;description:string}> = {
+  "administrativo-uma":{title:"Administrativo C1 de la Universidad de Málaga",href:"/dashboard/administrativo-uma",description:"30 temas · convocatoria UMA · recursos según modalidad"},
   ...Object.fromEntries(testPrograms.map(c=>[testProduct(c.slug),{title:"TEST OPO12 · "+c.title,href:testCoursePath(c.slug),description:"Test, simulacros e historial personal"}])),
   ...Object.fromEntries(Object.entries(healthOppositions).map(([slug, course]) => [slug, { title: course.title, href: `/dashboard/${slug}`, description: `${course.themes} temas · glosario, test y simulacros` }])),
   "administrativo-sanidad-valenciana": { title:"Administrativo del Sistema Valenciano de Salud", href:"/dashboard/administrativo-sanidad-valenciana", description:"48 temas · glosario, test, simulacros y acompañamiento" },
