@@ -203,7 +203,7 @@ const allCourses: Course[] = [
 
 function plansFor(course: Course): Plan[] {
   if(course.name==="Administrativo C1 de la Universidad de Málaga")return [
-    {name:"Esencial",price:"149 €",detail:"Preparación UMA · 12 meses",includes:["30 temas: 28 de legislación y 2 de Word/Excel 2024","280 comprobaciones con explicación","Glosario de 150 entradas y 150 preguntas cerradas para Rocío"]},
+    {name:"Esencial",price:"149 €",detail:"Preparación UMA · 12 meses",includes:["30 temas: 28 de legislación y 2 de Word/Excel 2024","280 comprobaciones con explicación","Glosario de 281 términos y 150 preguntas cerradas para Rocío"]},
     {name:"Estándar",price:"299 €",detail:"Banco y entrenamiento UMA · 12 meses",includes:["Todo lo incluido en Esencial","Banco de 1.400 preguntas: 50 por tema del primer ejercicio","Tres simulacros de 100 preguntas y 5 reservas","Tres prácticas de Word y Excel con soluciones","Historial y acompañamiento de Rocío y Fernando"]},
     {name:"Premium",price:"599 €",detail:"Preparación ampliada UMA · 12 meses",includes:["Todo lo incluido en Estándar","Laboratorio adicional de Word y Excel","Plan individual y registro de progreso"]},
   ];
